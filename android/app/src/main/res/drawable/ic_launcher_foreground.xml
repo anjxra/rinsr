@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Laundry drum open ring -->
+    <path
+        android:pathData="M 70.82,46.76 A 18.56,18.56 0 1 1 44.72,38.53"
+        android:strokeWidth="4.35"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Water droplet inside drum ring -->
+    <path
+        android:fillColor="#FFF0FCFF"
+        android:pathData="M 54.0,43.08 C 67.46,53.96 64.67,64.84 54.0,64.84 C 43.33,64.84 40.54,53.96 54.0,43.08 Z" />
+    <!-- Floating foam bubble in ring gap -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M 62.14,34.59 A 3.33,3.33 0 1 0 62.14,41.25 A 3.33,3.33 0 1 0 62.14,34.59 Z" />
+</vector>

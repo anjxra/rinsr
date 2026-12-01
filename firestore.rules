@@ -1,0 +1,128 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasRole(role) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+
+    function isOwner() {
+      return hasRole('owner');
+    }
+
+    function isStaffOrOwner() {
+      return isOwner() || hasRole('staff');
+    }
+
+    function slotLimit() {
+      return exists(/databases/$(database)/documents/settings/shop)
+        ? (get(/databases/$(database)/documents/settings/shop).data.get('bookingsPerSlot', 3) is int
+            ? get(/databases/$(database)/documents/settings/shop).data.get('bookingsPerSlot', 3)
+            : 3)
+        : 3;
+    }
+
+    // Signed-in users can read only their own profile; nobody can write it from the app.
+    match /users/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Shop settings: only the owner can edit them.
+    // Staff and customers read them for rates, slot limit and stamps target.
+    match /settings/{doc} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // Staff and owner manage orders, customers and the order-number counter.
+    match /orders/{orderNo} {
+      allow read, write: if isStaffOrOwner();
+    }
+
+    match /counters/{counterId} {
+      allow read, write: if isStaffOrOwner();
+    }
+
+    match /customers/{mobile} {
+      allow read, create, update: if isStaffOrOwner();
+      allow delete: if false;
+    }
+
+    // Customer lookup doc id is "{orderNo}_{mobile}".
+    // Customers can read one doc only when they know both numbers; listing is staff/owner only.
+    match /orderLookup/{lookupId} {
+      allow get: if true;
+      allow list, write: if isStaffOrOwner();
+    }
+
+    // Slot counters hold only date, slot and count (no customer details).
+    // Public creates/increments are capped at bookingsPerSlot.
+    match /slotCounts/{slotKey} {
+      allow read: if true;
+      allow create: if (request.resource.data.count == 1 && slotLimit() >= 1)
+                    || isStaffOrOwner();
+      allow update: if (resource.data.count is int
+                        && request.resource.data.count == resource.data.count + 1
+                        && request.resource.data.count <= slotLimit())
+                    || isStaffOrOwner();
+      allow delete: if isStaffOrOwner();
+    }
+
+    // Bookings contain customer details, so only staff/owner can read or delete.
+    // Creating a booking must atomically increment slotCounts within bookingsPerSlot.
+    match /bookings/{bookingId} {
+      allow read, update, delete: if isStaffOrOwner();
+      allow create: if request.resource.data.slotKey is string
+                    && (
+                      (!exists(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey))
+                        && getAfter(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey)).data.count == 1
+                        && slotLimit() >= 1)
+                      ||
+                      (exists(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey))
+                        && getAfter(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey)).data.count
+                           == get(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey)).data.count + 1
+                        && getAfter(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey)).data.count <= slotLimit())
+                    );
+    }
+
+    // Feedback doc id is "{orderNo}_{mobile}".
+    // Customers can submit for an existing order; only the owner can read or delete.
+    match /feedback/{id} {
+      allow create, update: if exists(/databases/$(database)/documents/orderLookup/$(id))
+                            && request.resource.data.rating is int
+                            && request.resource.data.rating >= 1
+                            && request.resource.data.rating <= 5;
+      allow read, delete: if isOwner();
+    }
+
+    // Reports are owner only.
+    match /reports/{doc} {
+      allow read, write: if isOwner();
+    }
+
+    // Simulated SMS and email logs (written by Cloud Functions or in-app simulated mode).
+    // Signed-in staff/owner can read, create, and retry; unauthenticated bookings can log a booking reminder.
+    match /sms_logs/{logId} {
+      allow read, update, delete: if isStaffOrOwner();
+      allow create: if isStaffOrOwner()
+                    || (request.resource.data.type == 'bookingReminder'
+                        && request.resource.data.mobile is string);
+    }
+
+    match /email_requests/{requestId} {
+      allow read, write: if isStaffOrOwner();
+    }
+
+    // Everything else stays closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1024445725460",
+    "project_id": "rinsr-ed8d4",
+    "storage_bucket": "rinsr-ed8d4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1024445725460:android:b09b048581dd323a66a001",
+        "android_client_info": {
+          "package_name": "com.rinsr.rinsr"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDZLIb43U699FeMbzgrZKRUlj20vfsymcw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
