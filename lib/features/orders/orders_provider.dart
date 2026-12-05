@@ -39,6 +39,7 @@ class OrdersProvider extends ChangeNotifier {
         _hasData = true;
         _lastError = null;
         if (!_controller.isClosed) _controller.add(list);
+        notifyListeners();
       },
       onError: (Object error, StackTrace stack) {
         _lastError = error;
@@ -131,6 +132,8 @@ class OrdersProvider extends ChangeNotifier {
     return updated;
   }
 
+  Future<void> updateDetails(Order order) => _repo.update(order);
+
   Future<void> delete(Order order) => _repo.delete(order);
 
   /// Customer lookup: needs the order number AND the mobile number together.
@@ -209,6 +212,15 @@ class OrdersProvider extends ChangeNotifier {
           o.orderNo.toLowerCase().contains(q);
     }).toList()
       ..sort((a, b) => a.pickupDate.compareTo(b.pickupDate));
+    return result;
+  }
+
+  static List<Order> forCustomer(List<Order> list, String mobile) {
+    final clean = mobile.replaceAll(RegExp(r'\s'), '');
+    final result = list
+        .where((o) => o.mobile.replaceAll(RegExp(r'\s'), '') == clean)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return result;
   }
 

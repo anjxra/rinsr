@@ -4,7 +4,9 @@ class Routes {
   static const home = '/home';
   static const orders = '/orders';
   static const customers = '/customers';
+  static const customerDetail = '/customers/detail';
   static const reports = '/reports';
+  static const users = '/users';
   static const newOrder = '/orders/new';
   static const orderStatus = '/orders/status';
   static const receipt = '/orders/receipt';

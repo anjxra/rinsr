@@ -33,10 +33,19 @@ abstract class CustomerRepository {
   Future<bool> exists(String mobile);
   Future<int> ensure(Customer customer);
   Future<void> save(Customer customer);
+  Future<void> updateProfile(String previousMobile, Customer updated);
   Future<void> setArchived(String mobile, {required bool archived});
 
   /// Adds one stamp and returns the new total.
   Future<int> addStamp(String mobile);
+}
+
+class DomainException implements Exception {
+  const DomainException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 class SlotFullException implements Exception {

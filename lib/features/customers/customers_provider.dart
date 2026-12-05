@@ -30,6 +30,7 @@ class CustomersProvider extends ChangeNotifier {
         _customers = list;
         _hasData = true;
         if (!_controller.isClosed) _controller.add(list);
+        notifyListeners();
       },
       onError: (Object error, StackTrace stack) {
         if (!_controller.isClosed) _controller.addError(error, stack);
@@ -88,6 +89,9 @@ class CustomersProvider extends ChangeNotifier {
   }
 
   Future<void> update(Customer customer) => _repo.save(customer);
+
+  Future<void> updateProfile(String previousMobile, Customer updated) =>
+      _repo.updateProfile(previousMobile, updated);
 
   Future<void> archive(String mobile) =>
       _repo.setArchived(mobile, archived: true);

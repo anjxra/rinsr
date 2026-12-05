@@ -9,10 +9,16 @@ import 'app_card.dart';
 import 'status_chip.dart';
 
 class OrderCard extends StatelessWidget {
-  const OrderCard({super.key, required this.order, this.showDue = true});
+  const OrderCard({
+    super.key,
+    required this.order,
+    this.showDue = true,
+    this.showCustomer = true,
+  });
 
   final Order order;
   final bool showDue;
+  final bool showCustomer;
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +27,9 @@ class OrderCard extends StatelessWidget {
       '${kgText(order.weightKg)} kg',
       order.service.label,
     ];
+    final heading = showCustomer
+        ? '#${order.orderNo} · ${order.customerName}'
+        : '#${order.orderNo} · ${shortDate(order.createdAt)}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: AppCard(
@@ -36,7 +45,7 @@ class OrderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '#${order.orderNo} · ${order.customerName}',
+                    heading,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.dmSans(

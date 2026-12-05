@@ -17,6 +17,7 @@ class Customer {
 
   Customer copyWith({
     String? name,
+    String? mobile,
     String? email,
     int? stamps,
     bool? archived,
@@ -25,7 +26,7 @@ class Customer {
   }) =>
       Customer(
         name: name ?? this.name,
-        mobile: mobile,
+        mobile: mobile ?? this.mobile,
         email: email ?? this.email,
         stamps: stamps ?? this.stamps,
         archived: archived ?? this.archived,

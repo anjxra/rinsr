@@ -244,18 +244,30 @@ class DashboardScreen extends StatelessWidget {
               for (final order in recent)
                 OrderCard(order: order, showDue: false),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _LinkTile(
-                    icon: Icons.calendar_month_outlined,
-                    label: 'Bookings',
-                    badgeCount: activeBookings.length,
-                    onTap: () => Navigator.pushNamed(context, Routes.bookings),
+            if (isOwner) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: _LinkTile(
+                      icon: Icons.calendar_month_outlined,
+                      label: 'Bookings',
+                      badgeCount: activeBookings.length,
+                      onTap: () => Navigator.pushNamed(context, Routes.bookings),
+                    ),
                   ),
-                ),
-                if (isOwner) ...[
                   const SizedBox(width: 10),
+                  Expanded(
+                    child: _LinkTile(
+                      icon: Icons.manage_accounts_outlined,
+                      label: 'Users',
+                      onTap: () => Navigator.pushNamed(context, Routes.users),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
                   Expanded(
                     child: _LinkTile(
                       icon: Icons.star_outline_rounded,
@@ -274,8 +286,20 @@ class DashboardScreen extends StatelessWidget {
                     ),
                   ),
                 ],
-              ],
-            ),
+              ),
+            ] else
+              Row(
+                children: [
+                  Expanded(
+                    child: _LinkTile(
+                      icon: Icons.calendar_month_outlined,
+                      label: 'Bookings',
+                      badgeCount: activeBookings.length,
+                      onTap: () => Navigator.pushNamed(context, Routes.bookings),
+                    ),
+                  ),
+                ],
+              ),
           ],
         );
       },

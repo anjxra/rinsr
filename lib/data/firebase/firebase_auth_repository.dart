@@ -55,6 +55,26 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<bool> hasAnyUser() async => true;
+
+  @override
+  Future<AppUser> createInitialOwner({
+    required String name,
+    required String email,
+    required String password,
+    bool allowGoogle = true,
+  }) {
+    throw const AuthFailure('Account creation is managed in Firebase Console.');
+  }
+
+  @override
+  Future<AppUser?> signInWithGoogle() {
+    throw const AuthFailure(
+      'Use local mode or configure Firebase Google Sign-In first.',
+    );
+  }
+
+  @override
   Future<void> signOut() => _auth.signOut();
 
   Future<AppUser> _loadProfile(User user) async {

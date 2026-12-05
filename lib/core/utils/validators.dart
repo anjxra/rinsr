@@ -50,6 +50,19 @@ class Validators {
     return null;
   }
 
+  static String? newPassword(String? value) {
+    if (value == null || value.isEmpty) return 'Please enter a password.';
+    if (value.length < 6) return 'Password must be at least 6 characters.';
+    return null;
+  }
+
+  static String? fullName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter the full name.';
+    }
+    return null;
+  }
+
   static String? required(String? value, String message) {
     if (value == null || value.trim().isEmpty) return message;
     return null;

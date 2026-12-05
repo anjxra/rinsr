@@ -44,6 +44,8 @@ class Booking {
       };
 
   Booking copyWith({
+    String? name,
+    String? mobile,
     BookingStatus? status,
     String? orderNo,
   }) =>
@@ -54,8 +56,8 @@ class Booking {
         type: type,
         date: date,
         slot: slot,
-        name: name,
-        mobile: mobile,
+        name: name ?? this.name,
+        mobile: mobile ?? this.mobile,
         address: address,
         status: status ?? this.status,
         orderNo: orderNo ?? this.orderNo,

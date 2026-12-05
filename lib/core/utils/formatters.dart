@@ -34,3 +34,20 @@ String initials(String name) {
   return (parts.first[0] + parts.last[0]).toUpperCase();
 }
 
+/// Masks a customer's name with asterisks for public display (e.g. `Maria Santos` -> `M**** S*****`).
+String maskCustomerName(String name) {
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) return 'C*******';
+  return parts.map((word) {
+    final cleaned = word.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
+    if (cleaned.isEmpty) return '***';
+    final first = cleaned[0];
+    final stars = cleaned.length > 1 ? cleaned.length - 1 : 2;
+    return '$first${'*' * stars}';
+  }).join(' ');
+}
+

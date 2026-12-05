@@ -24,6 +24,7 @@ import 'package:rinsr/features/bookings/book_screen.dart';
 import 'package:rinsr/features/bookings/booking_schedule_screen.dart';
 import 'package:rinsr/features/bookings/bookings_provider.dart';
 import 'package:rinsr/features/customer_portal/check_my_order_screen.dart';
+import 'package:rinsr/features/customers/customer_detail_screen.dart';
 import 'package:rinsr/features/customers/customers_provider.dart';
 import 'package:rinsr/features/customers/customers_screen.dart';
 import 'package:rinsr/features/dashboard/dashboard_screen.dart';
@@ -1017,6 +1018,8 @@ void main() {
       final customers = CustomersProvider(MockCustomerRepository(initial: [
         const Customer(name: 'Ana Reyes', mobile: '09175556666', stamps: 4),
       ]));
+      final orders = OrdersProvider(MockOrderRepository(initial: []));
+      orders.startWatching();
       final settings = SettingsProvider(
         MockSettingsRepository(),
         const _FixedWeatherRepo(WeatherInfo(available: false)),
@@ -1027,9 +1030,15 @@ void main() {
         MultiProvider(
           providers: [
             ChangeNotifierProvider.value(value: customers),
+            ChangeNotifierProvider.value(value: orders),
             ChangeNotifierProvider.value(value: settings),
           ],
-          child: const MaterialApp(home: Scaffold(body: CustomersScreen())),
+          child: MaterialApp(
+            home: const Scaffold(body: CustomersScreen()),
+            routes: {
+              Routes.customerDetail: (_) => const CustomerDetailScreen(),
+            },
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -1038,7 +1047,12 @@ void main() {
       expect(find.text('Archived (0)'), findsOneWidget);
       expect(find.text('Ana Reyes'), findsOneWidget);
 
+      // Tap customer -> opens CustomerDetailScreen with order history & edit action.
       await tester.tap(find.text('Ana Reyes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Order history (0)'), findsOneWidget);
+
+      await tester.tap(find.text('Edit customer details'));
       await tester.pumpAndSettle();
 
       expect(find.text('Delete customer'), findsNothing);
@@ -1047,6 +1061,10 @@ void main() {
       await tester.tap(find.text('Archive customer'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Archive'));
+      await tester.pumpAndSettle();
+
+      // Return to Customers list
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
       expect(find.text('Active (0)'), findsOneWidget);
@@ -1058,13 +1076,18 @@ void main() {
 
       await tester.tap(find.text('Ana Reyes'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit customer details'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Restore customer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
       expect(find.text('Active (1)'), findsOneWidget);
       expect(find.text('Archived (0)'), findsOneWidget);
 
       settings.dispose();
+      orders.dispose();
       customers.dispose();
     });
 
@@ -1292,6 +1315,21 @@ class _FakeAuthRepo implements AuthRepository {
         name: 'Owner',
         role: UserRole.owner,
       );
+
+  @override
+  Future<bool> hasAnyUser() async => true;
+
+  @override
+  Future<AppUser> createInitialOwner({
+    required String name,
+    required String email,
+    required String password,
+    bool allowGoogle = true,
+  }) async =>
+      (await restore())!;
+
+  @override
+  Future<AppUser?> signInWithGoogle() async => restore();
 
   @override
   Future<void> sendPasswordReset(String email) async {}

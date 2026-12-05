@@ -66,6 +66,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     if (args is Map<String, String>) {
       _name.text = args['name'] ?? '';
       _mobile.text = args['mobile'] ?? '';
+      _email.text = args['email'] ?? '';
       _bookingId = args['bookingId'];
       _bookingType = args['bookingType'];
     }

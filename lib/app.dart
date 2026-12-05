@@ -10,6 +10,7 @@ import 'features/bookings/book_screen.dart';
 import 'features/bookings/booking_confirmed_screen.dart';
 import 'features/bookings/booking_schedule_screen.dart';
 import 'features/customer_portal/check_my_order_screen.dart';
+import 'features/customers/customer_detail_screen.dart';
 import 'features/feedback/customer_feedback_screen.dart';
 import 'features/feedback/rate_service_screen.dart';
 import 'features/home/main_shell.dart';
@@ -18,6 +19,7 @@ import 'features/orders/new_order_screen.dart';
 import 'features/orders/order_status_screen.dart';
 import 'features/orders/receipt_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/users/user_management_screen.dart';
 
 class RinsrApp extends StatelessWidget {
   const RinsrApp({super.key});
@@ -35,8 +37,12 @@ class RinsrApp extends StatelessWidget {
             const _StaffOnly(child: MainShell(initialIndex: 1)),
         Routes.customers: (_) =>
             const _StaffOnly(child: MainShell(initialIndex: 2)),
+        Routes.customerDetail: (_) =>
+            const _StaffOnly(child: CustomerDetailScreen()),
         Routes.reports: (_) =>
             const _StaffOnly(child: MainShell(initialIndex: 3)),
+        Routes.users: (_) =>
+            const _OwnerOnly(child: UserManagementScreen()),
         Routes.newOrder: (_) => const _StaffOnly(child: NewOrderScreen()),
         Routes.orderStatus: (_) => const _StaffOnly(child: OrderStatusScreen()),
         Routes.receipt: (_) => const _StaffOnly(child: ReceiptScreen()),

@@ -67,6 +67,52 @@ class FirestoreCustomerRepository implements CustomerRepository {
       });
 
   @override
+  Future<void> updateProfile(String previousMobile, Customer updated) async {
+    final oldMobile = previousMobile.replaceAll(RegExp(r'\s'), '');
+    final newMobile = updated.mobile.replaceAll(RegExp(r'\s'), '');
+    if (oldMobile != newMobile && await exists(newMobile)) {
+      throw const DomainException(
+        'Another customer already uses this mobile number.',
+      );
+    }
+    final batch = _db.batch();
+    if (oldMobile != newMobile) {
+      batch.delete(_customers.doc(oldMobile));
+    }
+    batch.set(_customers.doc(newMobile), {
+      'name': updated.name.trim(),
+      'mobile': newMobile,
+      'email': updated.email.trim(),
+      'stamps': updated.stamps,
+      'archived': updated.archived,
+      'archivedAt':
+          updated.archivedAt == null ? null : fromDate(updated.archivedAt!),
+    });
+    final ordersSnap = await _db
+        .collection('orders')
+        .where('mobile', isEqualTo: oldMobile)
+        .get();
+    for (final doc in ordersSnap.docs) {
+      batch.update(doc.reference, {
+        'customerName': updated.name.trim(),
+        'mobile': newMobile,
+        'email': updated.email.trim(),
+      });
+    }
+    final bookingsSnap = await _db
+        .collection('bookings')
+        .where('mobile', isEqualTo: oldMobile)
+        .get();
+    for (final doc in bookingsSnap.docs) {
+      batch.update(doc.reference, {
+        'name': updated.name.trim(),
+        'mobile': newMobile,
+      });
+    }
+    await batch.commit();
+  }
+
+  @override
   Future<void> setArchived(String mobile, {required bool archived}) =>
       _customers.doc(mobile).update({
         'archived': archived,

@@ -14,4 +14,21 @@ class FeedbackEntry {
   final int rating;
   final String comment;
   final DateTime createdAt;
+
+  FeedbackEntry copyWith({
+    String? id,
+    String? orderNo,
+    String? customerName,
+    int? rating,
+    String? comment,
+    DateTime? createdAt,
+  }) =>
+      FeedbackEntry(
+        id: id ?? this.id,
+        orderNo: orderNo ?? this.orderNo,
+        customerName: customerName ?? this.customerName,
+        rating: rating ?? this.rating,
+        comment: comment ?? this.comment,
+        createdAt: createdAt ?? this.createdAt,
+      );
 }

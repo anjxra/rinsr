@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/routes.dart';
@@ -6,7 +8,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/error_text.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbars.dart';
+import '../../core/utils/validators.dart';
 import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/confirm_delete_dialog.dart';
 import '../../core/widgets/detail_row.dart';
 import '../../core/widgets/info_banner.dart';
@@ -25,6 +29,21 @@ import 'widgets/orders_stream_builder.dart';
 
 class OrderStatusScreen extends StatelessWidget {
   const OrderStatusScreen({super.key});
+
+  Future<void> _editOrder(BuildContext context, Order order) async {
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _OrderEditSheet(order: order),
+    );
+    if (result != null && context.mounted) {
+      showMessage(context, result);
+    }
+  }
 
   Future<void> _deleteOrder(BuildContext context, Order order) async {
     final confirmed = await showConfirmDeleteDialog(
@@ -92,18 +111,41 @@ class OrderStatusScreen extends StatelessWidget {
 
         return PageScaffold(
           title: 'Order #${order.orderNo}',
-          trailing: IconButton(
-            tooltip: 'Delete order',
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            style: IconButton.styleFrom(
-              backgroundColor: AppColors.surface,
-              side: const BorderSide(color: AppColors.cardBorder),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (order.status != OrderStatus.pickedUp) ...[
+                IconButton(
+                  tooltip: 'Edit order',
+                  constraints:
+                      const BoxConstraints(minWidth: 44, minHeight: 44),
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.surface,
+                    side: const BorderSide(color: AppColors.cardBorder),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon:
+                      const Icon(Icons.edit_outlined, color: AppColors.primary),
+                  onPressed: () => _editOrder(context, order),
+                ),
+                const SizedBox(width: 8),
+              ],
+              IconButton(
+                tooltip: 'Delete order',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.surface,
+                  side: const BorderSide(color: AppColors.cardBorder),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                onPressed: () => _deleteOrder(context, order),
               ),
-            ),
-            icon: const Icon(Icons.delete_outline, color: AppColors.error),
-            onPressed: () => _deleteOrder(context, order),
+            ],
           ),
           bottom: _buildBottomAction(context, order),
           children: [
@@ -321,6 +363,206 @@ class _DetailsCard extends StatelessWidget {
           ),
           DetailRow(label: 'Total', value: peso(order.total), boldLabel: true),
         ],
+      ),
+    );
+  }
+}
+
+class _OrderEditSheet extends StatefulWidget {
+  const _OrderEditSheet({required this.order});
+
+  final Order order;
+
+  @override
+  State<_OrderEditSheet> createState() => _OrderEditSheetState();
+}
+
+class _OrderEditSheetState extends State<_OrderEditSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _weight;
+  late ServiceType _service;
+  late bool _rush;
+  late DateTime _pickupDate;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _weight = TextEditingController(text: kgText(widget.order.weightKg));
+    _service = widget.order.service;
+    _rush = widget.order.rush;
+    _pickupDate = widget.order.pickupDate;
+  }
+
+  @override
+  void dispose() {
+    _weight.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final today = dateOnly(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _pickupDate.isBefore(today) ? today : _pickupDate,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+    );
+    if (picked != null) {
+      setState(() => _pickupDate = picked);
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    final parsedWeight = double.tryParse(_weight.text.trim());
+    if (parsedWeight == null || parsedWeight <= 0) return;
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final updated = widget.order.copyWith(
+        service: _service,
+        weightKg: parsedWeight,
+        rush: _rush,
+        pickupDate: _pickupDate,
+      );
+      await context.read<OrdersProvider>().updateDetails(updated);
+      if (mounted) {
+        Navigator.pop(context, 'Order #${widget.order.orderNo} updated.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = friendlyError(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kg = double.tryParse(_weight.text.trim()) ?? 0;
+    final total =
+        kg * widget.order.pricePerKg + (_rush ? widget.order.rushFee : 0);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        20 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Edit Order #${widget.order.orderNo}',
+                style: GoogleFonts.dmSans(
+                    fontSize: 22, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ...[
+                InfoBanner(
+                  kind: BannerKind.error,
+                  icon: Icons.error_outline,
+                  text: _error,
+                ),
+                const SizedBox(height: 14),
+              ],
+              AppDropdown<ServiceType>(
+                label: 'Service',
+                value: _service,
+                items: ServiceType.values,
+                itemLabel: (s) => s.label,
+                onChanged: (v) => setState(() => _service = v),
+              ),
+              const SizedBox(height: 14),
+              AppTextField(
+                controller: _weight,
+                label: 'Weight (kg)',
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                validate: Validators.weight,
+                onChanged: (_) => setState(() {}),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+              ),
+              const SizedBox(height: 14),
+              AppCard(
+                onTap: _pickDate,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.calendar_today_outlined,
+                        color: AppColors.primary, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pickup date',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 12.5,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          Text(
+                            longDate(_pickupDate),
+                            style: GoogleFonts.dmSans(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.edit_calendar_outlined,
+                        color: AppColors.muted),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Rush service (+${peso(widget.order.rushFee)})',
+                  style: GoogleFonts.dmSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                value: _rush,
+                onChanged: (v) => setState(() => _rush = v),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Updated total: ${peso(total)}',
+                style: GoogleFonts.dmSans(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.text,
+                ),
+              ),
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: _saving ? 'Saving…' : 'Save order',
+                onPressed: _saving ? null : _save,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

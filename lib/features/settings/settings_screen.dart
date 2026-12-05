@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/error_text.dart';
 import '../../core/utils/snackbars.dart';
@@ -184,6 +185,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   hint: 'City or barangay',
                   validate: (v) =>
                       Validators.required(v, 'Please enter the shop location.'),
+                ),
+              ),
+              const SizedBox(height: 14),
+              AppCard(
+                onTap: () => Navigator.pushNamed(context, Routes.users),
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.manage_accounts_outlined,
+                          color: AppColors.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'User management',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            'Add staff accounts, roles, and Google sign-in access',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 13,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, color: AppColors.muted),
+                  ],
                 ),
               ),
             ],

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/formatters.dart';
+import '../../models/app_user.dart';
 import '../../models/booking.dart';
 import '../../models/customer.dart';
 import '../../models/enums.dart';
@@ -12,6 +13,7 @@ import '../../models/shop_settings.dart';
 import '../../models/sms_log.dart';
 import '../../models/weather_info.dart';
 import '../firebase/firestore_helpers.dart';
+import '../repositories/auth_repository.dart';
 import '../repositories/repositories.dart';
 import 'mock_seed.dart';
 
@@ -90,10 +92,17 @@ class MockOrderRepository implements OrderRepository {
 }
 
 class MockCustomerRepository implements CustomerRepository {
-  MockCustomerRepository({List<Customer>? initial})
-      : _items = initial ?? seedCustomers();
+  MockCustomerRepository({
+    List<Customer>? initial,
+    this.ordersRepo,
+    this.bookingsRepo,
+    this.feedbackRepo,
+  }) : _items = initial ?? seedCustomers();
 
   final List<Customer> _items;
+  final MockOrderRepository? ordersRepo;
+  final MockBookingRepository? bookingsRepo;
+  final MockFeedbackRepository? feedbackRepo;
   final _controller = StreamController<List<Customer>>.broadcast();
 
   void _emit() => _controller.add(List.unmodifiable(_items));
@@ -131,6 +140,64 @@ class MockCustomerRepository implements CustomerRepository {
       _items.add(customer);
     }
     _emit();
+  }
+
+  @override
+  Future<void> updateProfile(String previousMobile, Customer updated) async {
+    final oldClean = previousMobile.replaceAll(RegExp(r'\s'), '');
+    final newClean = updated.mobile.replaceAll(RegExp(r'\s'), '');
+    final i = _items.indexWhere((c) => c.mobile == oldClean);
+    if (i < 0) throw const DomainException('That customer no longer exists.');
+    if (oldClean != newClean && _items.any((c) => c.mobile == newClean)) {
+      throw const DomainException(
+        'Another customer already uses this mobile number.',
+      );
+    }
+    final normalized = updated.copyWith(
+      name: updated.name.trim(),
+      mobile: newClean,
+      email: updated.email.trim(),
+    );
+    _items[i] = normalized;
+    _emit();
+
+    if (ordersRepo != null) {
+      for (var k = 0; k < ordersRepo!._items.length; k++) {
+        final o = ordersRepo!._items[k];
+        if (o.mobile == oldClean) {
+          ordersRepo!._items[k] = o.copyWith(
+            customerName: normalized.name,
+            mobile: normalized.mobile,
+            email: normalized.email,
+          );
+        }
+      }
+      ordersRepo!._emit();
+    }
+    if (bookingsRepo != null) {
+      for (var k = 0; k < bookingsRepo!._items.length; k++) {
+        final b = bookingsRepo!._items[k];
+        if (b.mobile == oldClean) {
+          bookingsRepo!._items[k] = b.copyWith(
+            name: normalized.name,
+            mobile: normalized.mobile,
+          );
+        }
+      }
+      bookingsRepo!._emit();
+    }
+    if (feedbackRepo != null) {
+      for (var k = 0; k < feedbackRepo!._items.length; k++) {
+        final f = feedbackRepo!._items[k];
+        if (f.id.endsWith('_$oldClean')) {
+          feedbackRepo!._items[k] = f.copyWith(
+            id: OrderLookup.key(f.orderNo, normalized.mobile),
+            customerName: normalized.name,
+          );
+        }
+      }
+      feedbackRepo!._emit();
+    }
   }
 
   @override
@@ -393,4 +460,193 @@ class MockWeatherRepository implements WeatherRepository {
         tempC: 31,
         rainExpected: true,
       );
+}
+
+class MockAuthRepository implements AuthRepository, UserRepository {
+  MockAuthRepository({List<AppUser>? initialUsers, AppUser? signedInUser})
+      : _users = initialUsers ??
+            [
+              const AppUser(
+                uid: 'owner_1',
+                email: 'owner@rinsr.com',
+                name: 'Shop Owner',
+                role: UserRole.owner,
+                allowGoogle: true,
+                active: true,
+              ),
+              const AppUser(
+                uid: 'staff_1',
+                email: 'staff@rinsr.com',
+                name: 'Front Desk Staff',
+                role: UserRole.staff,
+                allowGoogle: true,
+                active: true,
+              ),
+            ],
+        _current = signedInUser;
+
+  final List<AppUser> _users;
+  final Map<String, String> _passwords = {
+    'owner@rinsr.com': 'owner123',
+    'staff@rinsr.com': 'staff123',
+  };
+  final _controller = StreamController<List<AppUser>>.broadcast();
+  AppUser? _current;
+
+  void _emit() => _controller.add(List.unmodifiable(_users));
+
+  @override
+  Future<AppUser?> restore() async => _current;
+
+  @override
+  Future<bool> hasAnyUser() async => _users.isNotEmpty;
+
+  @override
+  Future<AppUser> createInitialOwner({
+    required String name,
+    required String email,
+    required String password,
+    bool allowGoogle = true,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final created = AppUser(
+      uid: 'usr_${_users.length + 1}',
+      email: cleanEmail,
+      name: name.trim(),
+      role: UserRole.owner,
+      allowGoogle: allowGoogle,
+      active: true,
+    );
+    _users.add(created);
+    _passwords[cleanEmail] = password;
+    _current = created;
+    _emit();
+    return created;
+  }
+
+  @override
+  Future<AppUser> signIn(String email, String password) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final found = _users.where((u) => u.email.toLowerCase() == cleanEmail);
+    if (found.isEmpty || _passwords[cleanEmail] != password) {
+      throw const AuthFailure('Wrong email or password. Please try again.');
+    }
+    final user = found.first;
+    if (!user.active) {
+      throw const AuthFailure('This account has been disabled.');
+    }
+    _current = user;
+    return user;
+  }
+
+  @override
+  Future<AppUser?> signInWithGoogle() async {
+    final found = _users.where((u) => u.allowGoogle && u.active);
+    if (found.isEmpty) {
+      throw const AuthFailure('No Google account enabled.');
+    }
+    _current = found.first;
+    return _current;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> signOut() async {
+    _current = null;
+  }
+
+  @override
+  Stream<List<AppUser>> watchAll() async* {
+    yield List.unmodifiable(_users);
+    yield* _controller.stream;
+  }
+
+  @override
+  Future<List<AppUser>> listAll() async => List.unmodifiable(_users);
+
+  @override
+  Future<AppUser?> findByUid(String uid) async {
+    for (final u in _users) {
+      if (u.uid == uid) return u;
+    }
+    return null;
+  }
+
+  @override
+  Future<AppUser> createUser({
+    required String name,
+    required String email,
+    required UserRole role,
+    String password = '',
+    bool allowGoogle = false,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (_users.any((u) => u.email.toLowerCase() == cleanEmail)) {
+      throw const AuthFailure('An account with this email already exists.');
+    }
+    final created = AppUser(
+      uid: 'usr_${_users.length + 1}',
+      email: cleanEmail,
+      name: name.trim(),
+      role: role,
+      allowGoogle: allowGoogle,
+      active: true,
+      hasPassword: password.isNotEmpty,
+      createdAt: DateTime.now(),
+    );
+    _users.add(created);
+    if (password.isNotEmpty) _passwords[cleanEmail] = password;
+    _emit();
+    return created;
+  }
+
+  @override
+  Future<AppUser> updateUser({
+    required AppUser user,
+    String? newPassword,
+    String? actingUid,
+  }) async {
+    final idx = _users.indexWhere((u) => u.uid == user.uid);
+    if (idx < 0) throw const AuthFailure('That user account no longer exists.');
+    if (!(user.role == UserRole.owner && user.active)) {
+      final otherOwners = _users
+          .where((u) => u.uid != user.uid && u.role == UserRole.owner && u.active)
+          .length;
+      if (otherOwners == 0) {
+        throw const AuthFailure(
+          'At least one active owner account is required.',
+        );
+      }
+    }
+    _users[idx] = user;
+    if (newPassword != null && newPassword.isNotEmpty) {
+      _passwords[user.email.toLowerCase()] = newPassword;
+    }
+    _emit();
+    return user;
+  }
+
+  @override
+  Future<void> deleteUser({required String uid, required String actingUid}) async {
+    if (uid == actingUid) {
+      throw const AuthFailure(
+        'You cannot delete the account currently signed in.',
+      );
+    }
+    final target = await findByUid(uid);
+    if (target != null && target.role == UserRole.owner && target.active) {
+      final otherOwners = _users
+          .where((u) => u.uid != uid && u.role == UserRole.owner && u.active)
+          .length;
+      if (otherOwners == 0) {
+        throw const AuthFailure(
+          'At least one active owner account is required.',
+        );
+      }
+    }
+    _users.removeWhere((u) => u.uid == uid);
+    _emit();
+  }
 }
