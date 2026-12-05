@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local thesis document (keep on disk only)
+Chapter_3_Demonstrating_the_Mobile_Application.md
