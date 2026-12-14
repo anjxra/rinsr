@@ -206,12 +206,6 @@ class MainActivity : FlutterActivity() {
         } else {
             PendingIntent.FLAG_UPDATE_CURRENT
         }
-        val sentIntent = PendingIntent.getBroadcast(
-            this,
-            requestSeq,
-            Intent(action).setPackage(packageName),
-            pendingFlags
-        )
 
         timeoutRunnable = Runnable {
             if (completed) return@Runnable
@@ -236,10 +230,22 @@ class MainActivity : FlutterActivity() {
             if (parts.size > 1) {
                 val sentIntents = ArrayList<PendingIntent>(parts.size)
                 for (i in parts.indices) {
-                    sentIntents.add(sentIntent)
+                    val partIntent = PendingIntent.getBroadcast(
+                        this,
+                        ++requestSeq,
+                        Intent(action).setPackage(packageName),
+                        pendingFlags
+                    )
+                    sentIntents.add(partIntent)
                 }
                 smsManager.sendMultipartTextMessage(mobile, null, parts, sentIntents, null)
             } else {
+                val sentIntent = PendingIntent.getBroadcast(
+                    this,
+                    ++requestSeq,
+                    Intent(action).setPackage(packageName),
+                    pendingFlags
+                )
                 smsManager.sendTextMessage(mobile, null, message, sentIntent, null)
             }
         } catch (e: SecurityException) {
@@ -277,7 +283,10 @@ class MainActivity : FlutterActivity() {
     private fun resolveSmsManager(): SmsManager? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val base = getSystemService(SmsManager::class.java)
-            val subId = SmsManager.getDefaultSmsSubscriptionId()
+            var subId = SmsManager.getDefaultSmsSubscriptionId()
+            if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                subId = SubscriptionManager.getDefaultSubscriptionId()
+            }
             if (base != null && subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
                 return base.createForSubscriptionId(subId)
             }

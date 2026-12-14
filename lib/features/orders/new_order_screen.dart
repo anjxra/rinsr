@@ -69,6 +69,17 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       _email.text = args['email'] ?? '';
       _bookingId = args['bookingId'];
       _bookingType = args['bookingType'];
+      if (_email.text.isEmpty && _mobile.text.isNotEmpty) {
+        try {
+          final existing =
+              context.read<CustomersProvider>().byMobile(_mobile.text);
+          if (existing != null && existing.email.isNotEmpty) {
+            _email.text = existing.email;
+          }
+        } on ProviderNotFoundException {
+          // Optional in isolated widget tests.
+        }
+      }
     }
   }
 

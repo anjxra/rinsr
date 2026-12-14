@@ -18,6 +18,8 @@ class UsersProvider extends ChangeNotifier {
 
   List<AppUser> get users => List.unmodifiable(_users);
   bool get hasData => _hasData;
+  bool get supportsDirectPasswordChange => _repo.supportsDirectPasswordChange;
+  bool get supportsEmailEdit => _repo.supportsEmailEdit;
 
   Stream<List<AppUser>> get stream {
     if (_sub == null) startWatching();
@@ -44,6 +46,12 @@ class UsersProvider extends ChangeNotifier {
     _sub = null;
     _users = [];
     _hasData = false;
+    notifyListeners();
+  }
+
+  void restartWatching() {
+    stopWatching();
+    startWatching();
   }
 
   @override

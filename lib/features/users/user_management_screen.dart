@@ -20,7 +20,8 @@ import '../../models/enums.dart';
 import '../auth/session_provider.dart';
 import 'users_provider.dart';
 
-/// Owner-only screen to create, edit, enable/disable, and remove staff or owner accounts.
+/// Owner-only screen to create, edit, enable/disable, and remove staff or owner
+/// accounts inside the owner's isolated cloud shop workspace.
 class UserManagementScreen extends StatefulWidget {
   const UserManagementScreen({super.key});
 
@@ -70,9 +71,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         const InfoBanner(
           kind: BannerKind.info,
           icon: Icons.admin_panel_settings_outlined,
-          title: 'Owner only · Device accounts',
+          title: 'Owner only · Shop team accounts',
           text:
-              'Manage who can sign in on this device using email/password or their Google account.',
+              'Staff accounts added here sign in to your private cloud shop on any phone using email/password or Google Sign-In.',
         ),
         const SizedBox(height: 16),
         StreamBuilder<List<AppUser>>(
@@ -232,6 +233,12 @@ class _UserTile extends StatelessWidget {
                       background: AppColors.receivedBg,
                       foreground: AppColors.receivedFg,
                     ),
+                    if (user.pendingInvite)
+                      const StatusChip(
+                        label: 'Pending Google sign-in',
+                        background: AppColors.weatherBg,
+                        foreground: AppColors.weatherFg,
+                      ),
                   ],
                 ),
               ],
@@ -265,6 +272,7 @@ class _UserFormSheetState extends State<_UserFormSheet> {
   late bool _active;
   String? _error;
   bool _busy = false;
+  bool _sendingReset = false;
 
   bool get _isEdit => widget.existing != null;
 
@@ -288,11 +296,36 @@ class _UserFormSheetState extends State<_UserFormSheet> {
     super.dispose();
   }
 
-  Future<void> _save() async {
-    if (_busy || !_formKey.currentState!.validate()) return;
+  Future<void> _sendResetEmail() async {
+    final target = widget.existing;
+    if (target == null || _sendingReset || _busy) return;
+    setState(() {
+      _sendingReset = true;
+      _error = null;
+    });
+    final err =
+        await context.read<SessionProvider>().sendPasswordReset(target.email);
+    if (!mounted) return;
+    setState(() => _sendingReset = false);
+    if (err != null) {
+      setState(() => _error = err);
+    } else {
+      Navigator.pop(
+        context,
+        'Password reset email sent to ${target.email}.',
+      );
+    }
+  }
 
-    final pw = _password.text;
-    final cpw = _confirmPassword.text;
+  Future<void> _save() async {
+    if (_busy || _sendingReset || !_formKey.currentState!.validate()) return;
+
+    final usersProvider = context.read<UsersProvider>();
+    final showPasswordFields =
+        !_isEdit || usersProvider.supportsDirectPasswordChange;
+    final pw = showPasswordFields ? _password.text : '';
+    final cpw = showPasswordFields ? _confirmPassword.text : '';
+
     if (pw.isNotEmpty && pw != cpw) {
       setState(() => _error = 'Passwords do not match.');
       return;
@@ -308,7 +341,6 @@ class _UserFormSheetState extends State<_UserFormSheet> {
       _error = null;
     });
 
-    final usersProvider = context.read<UsersProvider>();
     final session = context.read<SessionProvider>();
     final actingUid = session.user?.uid ?? '';
 
@@ -318,7 +350,9 @@ class _UserFormSheetState extends State<_UserFormSheet> {
         final updated = await usersProvider.updateUser(
           user: existing.copyWith(
             name: _name.text.trim(),
-            email: _email.text.trim(),
+            email: usersProvider.supportsEmailEdit
+                ? _email.text.trim()
+                : existing.email,
             role: _role,
             allowGoogle: _allowGoogle,
             active: _active,
@@ -336,7 +370,14 @@ class _UserFormSheetState extends State<_UserFormSheet> {
           password: pw,
           allowGoogle: _allowGoogle,
         );
-        if (mounted) Navigator.pop(context, 'Staff account created.');
+        if (mounted) {
+          Navigator.pop(
+            context,
+            pw.isEmpty && _allowGoogle
+                ? 'Google staff invite created for ${_email.text.trim()}.'
+                : 'Staff account created.',
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -349,12 +390,13 @@ class _UserFormSheetState extends State<_UserFormSheet> {
   }
 
   Future<void> _delete() async {
-    if (_busy || !_isEdit) return;
+    if (_busy || _sendingReset || !_isEdit) return;
     final target = widget.existing!;
     final confirmed = await showConfirmDeleteDialog(
       context,
       title: 'Remove ${target.name}?',
-      message: 'They will no longer be able to sign in on this device.',
+      message:
+          'They will immediately lose access to this shop workspace on all devices.',
       confirmLabel: 'Remove',
     );
     if (!confirmed || !mounted) return;
@@ -383,8 +425,12 @@ class _UserFormSheetState extends State<_UserFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final usersProvider = context.read<UsersProvider>();
     final currentUid = context.read<SessionProvider>().user?.uid;
     final isSelf = widget.existing?.uid == currentUid;
+    final showPasswordFields =
+        !_isEdit || usersProvider.supportsDirectPasswordChange;
+    final canEditEmail = !_isEdit || usersProvider.supportsEmailEdit;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -425,8 +471,11 @@ class _UserFormSheetState extends State<_UserFormSheet> {
               const SizedBox(height: 14),
               AppTextField(
                 controller: _email,
-                label: 'Email address',
-                hint: 'staff@rinsr.com',
+                label: canEditEmail
+                    ? 'Email address'
+                    : 'Email address (read-only)',
+                hint: 'staff@myshop.com',
+                readOnly: !canEditEmail,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 validate: Validators.email,
@@ -466,8 +515,9 @@ class _UserFormSheetState extends State<_UserFormSheet> {
                   ),
                 ),
                 subtitle: Text(
-                  'Sign in with the Google account matching this email.',
-                  style: GoogleFonts.dmSans(fontSize: 13, color: AppColors.muted),
+                  'Add their Gmail before their first sign-in so Continue with Google joins your shop automatically.',
+                  style:
+                      GoogleFonts.dmSans(fontSize: 13, color: AppColors.muted),
                 ),
                 value: _allowGoogle,
                 onChanged: (v) => setState(() => _allowGoogle = v),
@@ -485,51 +535,62 @@ class _UserFormSheetState extends State<_UserFormSheet> {
                   subtitle: Text(
                     isSelf
                         ? 'Currently signed-in account cannot be disabled.'
-                        : 'Disabled accounts cannot sign in.',
-                    style:
-                        GoogleFonts.dmSans(fontSize: 13, color: AppColors.muted),
+                        : 'Disabled accounts cannot sign in or access shop data.',
+                    style: GoogleFonts.dmSans(
+                        fontSize: 13, color: AppColors.muted),
                   ),
                   value: _active,
                   onChanged: isSelf ? null : (v) => setState(() => _active = v),
                 ),
-              const SizedBox(height: 10),
-              AppTextField(
-                controller: _password,
-                label: _isEdit
-                    ? 'New password (optional)'
-                    : _allowGoogle
-                        ? 'Password (optional when Google enabled)'
-                        : 'Password',
-                hint: 'At least 6 characters',
-                obscure: true,
-                showPasswordToggle: true,
-                textInputAction: TextInputAction.next,
-                validate: (v) {
-                  final text = v ?? '';
-                  if (!_isEdit && !_allowGoogle) {
-                    return Validators.newPassword(text);
-                  }
-                  if (text.isNotEmpty && text.length < 6) {
-                    return 'Password must be at least 6 characters.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 14),
-              AppTextField(
-                controller: _confirmPassword,
-                label: 'Confirm password',
-                hint: 'Re-enter password',
-                obscure: true,
-                showPasswordToggle: true,
-                textInputAction: TextInputAction.done,
-                validate: (v) {
-                  if (_password.text.isNotEmpty && v != _password.text) {
-                    return 'Passwords do not match.';
-                  }
-                  return null;
-                },
-              ),
+              if (showPasswordFields) ...[
+                const SizedBox(height: 10),
+                AppTextField(
+                  controller: _password,
+                  label: _isEdit
+                      ? 'New password (optional)'
+                      : _allowGoogle
+                          ? 'Password (optional when Google enabled)'
+                          : 'Password',
+                  hint: 'At least 6 characters',
+                  obscure: true,
+                  showPasswordToggle: true,
+                  textInputAction: TextInputAction.next,
+                  validate: (v) {
+                    final text = v ?? '';
+                    if (!_isEdit && !_allowGoogle) {
+                      return Validators.newPassword(text);
+                    }
+                    if (text.isNotEmpty && text.length < 6) {
+                      return 'Password must be at least 6 characters.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                AppTextField(
+                  controller: _confirmPassword,
+                  label: 'Confirm password',
+                  hint: 'Re-enter password',
+                  obscure: true,
+                  showPasswordToggle: true,
+                  textInputAction: TextInputAction.done,
+                  validate: (v) {
+                    if (_password.text.isNotEmpty && v != _password.text) {
+                      return 'Passwords do not match.';
+                    }
+                    return null;
+                  },
+                ),
+              ] else if (widget.existing?.hasPassword == true) ...[
+                const SizedBox(height: 10),
+                SecondaryButton(
+                  label: _sendingReset
+                      ? 'Sending reset email…'
+                      : 'Send password reset email',
+                  icon: Icons.lock_reset_outlined,
+                  onPressed: (_busy || _sendingReset) ? null : _sendResetEmail,
+                ),
+              ],
               const SizedBox(height: 20),
               PrimaryButton(
                 label: _busy
@@ -537,14 +598,14 @@ class _UserFormSheetState extends State<_UserFormSheet> {
                     : _isEdit
                         ? 'Save changes'
                         : 'Create account',
-                onPressed: _busy ? null : _save,
+                onPressed: (_busy || _sendingReset) ? null : _save,
               ),
               if (_isEdit && !isSelf) ...[
                 const SizedBox(height: 10),
                 SecondaryButton(
                   label: 'Remove account',
                   icon: Icons.delete_outline,
-                  onPressed: _busy ? null : _delete,
+                  onPressed: (_busy || _sendingReset) ? null : _delete,
                 ),
               ],
             ],

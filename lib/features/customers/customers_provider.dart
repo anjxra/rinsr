@@ -43,6 +43,12 @@ class CustomersProvider extends ChangeNotifier {
     _sub = null;
     _customers = [];
     _hasData = false;
+    notifyListeners();
+  }
+
+  void restartWatching() {
+    stopWatching();
+    startWatching();
   }
 
   @override

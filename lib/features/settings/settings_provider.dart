@@ -36,6 +36,18 @@ class SettingsProvider extends ChangeNotifier {
     await refreshWeather();
   }
 
+  void stopWatching() {
+    _sub?.cancel();
+    _sub = null;
+    settings = ShopSettings.defaults;
+    notifyListeners();
+  }
+
+  Future<void> restartWatching() async {
+    stopWatching();
+    await startWatching();
+  }
+
   Future<void> refreshWeather() async {
     try {
       weather = await _weatherRepo.fetch(

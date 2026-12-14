@@ -59,7 +59,7 @@ class _RateServiceScreenState extends State<RateServiceScreen> {
             comment: _comment.text,
           );
       if (!mounted) return;
-      showMessage(context, 'Thank you! Your feedback was sent to the owner.');
+      showMessage(context, 'Thank you! Your rating and review were saved.');
       setState(() {
         _submitting = false;
         _rating = 0;
@@ -118,8 +118,8 @@ class _RateServiceScreenState extends State<RateServiceScreen> {
               const SizedBox(height: 16),
               AppTextField(
                 controller: _comment,
-                label: 'Comment for the owner (private)',
-                hint: 'Tell us what we can do better',
+                label: 'Review comment (name is masked publicly)',
+                hint: 'Tell us how we did or what we can improve',
                 maxLines: 5,
               ),
             ],

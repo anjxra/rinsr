@@ -10,6 +10,9 @@ class FeedbackProvider extends ChangeNotifier {
 
   Stream<List<FeedbackEntry>> watchAll() => _repo.watchAll();
 
+  Stream<List<FeedbackEntry>> watchPublicReviews() =>
+      _repo.watchPublicReviews();
+
   static double average(List<FeedbackEntry> entries) => entries.isEmpty
       ? 0
       : entries.fold<int>(0, (s, e) => s + e.rating) / entries.length;

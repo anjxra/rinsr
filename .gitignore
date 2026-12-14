@@ -47,5 +47,6 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Local thesis document (keep on disk only)
+# Local thesis / presentation documents (keep on disk only)
 Chapter_3_Demonstrating_the_Mobile_Application.md
+Rinsr_Live_Presentation_Script.md

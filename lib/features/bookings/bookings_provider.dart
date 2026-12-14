@@ -102,6 +102,12 @@ class BookingsProvider extends ChangeNotifier {
     _hasData = false;
     _knownIds = {};
     _newlyArrived = null;
+    notifyListeners();
+  }
+
+  void restartWatching() {
+    stopWatching();
+    startWatching();
   }
 
   Booking? takeNewlyArrived() {

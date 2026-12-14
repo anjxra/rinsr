@@ -50,12 +50,13 @@ class SessionProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Creates the initial owner account on a fresh device and signs them in.
+  /// Creates a new owner account (and isolated shop workspace) and signs in.
   Future<String?> createInitialOwner({
     required String name,
     required String email,
     required String password,
     bool allowGoogle = true,
+    String shopName = '',
   }) async {
     try {
       _user = await _repo.createInitialOwner(
@@ -63,6 +64,7 @@ class SessionProvider extends ChangeNotifier {
         email: email,
         password: password,
         allowGoogle: allowGoogle,
+        shopName: shopName,
       );
       _hasAnyUser = true;
       notifyListeners();

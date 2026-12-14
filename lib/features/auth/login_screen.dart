@@ -14,6 +14,8 @@ import '../../core/widgets/rinsr_logo.dart';
 import '../../core/widgets/star_rating.dart';
 import '../../models/feedback_entry.dart';
 import '../feedback/feedback_provider.dart';
+import '../shop/shop_code_banner.dart';
+import '../shop/shop_provider.dart';
 import 'session_provider.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -26,6 +28,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _ownerName = TextEditingController();
+  final _shopName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirmPassword = TextEditingController();
@@ -37,6 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void dispose() {
     _ownerName.dispose();
+    _shopName.dispose();
     _email.dispose();
     _password.dispose();
     _confirmPassword.dispose();
@@ -46,7 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submitForm() async {
     if (_busy || _googleBusy || !_formKey.currentState!.validate()) return;
     final session = context.read<SessionProvider>();
-    final creatingOwner = !session.hasAnyUser || _setupMode;
+    final creatingOwner = _setupMode;
 
     setState(() {
       _busy = true;
@@ -60,6 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _email.text,
         password: _password.text,
         allowGoogle: true,
+        shopName: _shopName.text,
       );
     } else {
       error = await session.signIn(_email.text, _password.text);
@@ -107,7 +112,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       showMessage(
         context,
-        'Password reset instructions shown for ${_email.text.trim()}.',
+        'Password reset email sent to ${_email.text.trim()}. Check your inbox.',
       );
     }
   }
@@ -116,7 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final session = context.watch<SessionProvider>();
     final isFirstSetup = !session.hasAnyUser;
-    final showOwnerSetup = isFirstSetup && _setupMode;
+    final showOwnerSetup = _setupMode;
     final busyAny = _busy || _googleBusy;
 
     FeedbackProvider? feedbackProvider;
@@ -124,6 +129,13 @@ class _LoginScreenState extends State<LoginScreen> {
       feedbackProvider = context.read<FeedbackProvider>();
     } on ProviderNotFoundException {
       feedbackProvider = null;
+    }
+
+    ShopProvider? shopProvider;
+    try {
+      shopProvider = context.watch<ShopProvider>();
+    } on ProviderNotFoundException {
+      shopProvider = null;
     }
 
     return Scaffold(
@@ -142,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 8),
                 Text(
                   showOwnerSetup
-                      ? 'Set up the shop owner account on this device'
+                      ? 'Create your private laundry shop workspace'
                       : 'Sign in to manage orders',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.dmSans(
@@ -150,8 +162,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     color: AppColors.muted,
                   ),
                 ),
-                const SizedBox(height: 22),
-                if (isFirstSetup && !_setupMode) ...[
+                const SizedBox(height: 20),
+                if (isFirstSetup && !showOwnerSetup) ...[
                   AppCard(
                     color: AppColors.weatherBg,
                     borderColor: AppColors.weatherBorder,
@@ -166,7 +178,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'New device setup',
+                                'New shop setup',
                                 style: GoogleFonts.dmSans(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
@@ -178,7 +190,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'This phone has its own local shop database. Create the owner account or sign in with Google to get started.',
+                          'Create your own private owner shop workspace or continue with Google to get started.',
                           style: GoogleFonts.dmSans(
                             fontSize: 13.5,
                             color: AppColors.weatherFg,
@@ -242,7 +254,15 @@ class _LoginScreenState extends State<LoginScreen> {
                           textCapitalization: TextCapitalization.words,
                           validate: Validators.fullName,
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
+                        AppTextField(
+                          controller: _shopName,
+                          label: 'Laundry shop name (optional)',
+                          hint: 'e.g. Fresh Spin Laundry',
+                          textInputAction: TextInputAction.next,
+                          textCapitalization: TextCapitalization.words,
+                        ),
+                        const SizedBox(height: 14),
                       ],
                       AppTextField(
                         controller: _email,
@@ -253,7 +273,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         autofillHints: const [AutofillHints.email],
                         validate: Validators.email,
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       AppTextField(
                         controller: _password,
                         label: 'Password',
@@ -273,7 +293,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             : Validators.password,
                       ),
                       if (showOwnerSetup) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         AppTextField(
                           controller: _confirmPassword,
                           label: 'Confirm password',
@@ -290,11 +310,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           },
                         ),
                       ],
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 18),
                       PrimaryButton(
                         label: _busy
                             ? (showOwnerSetup
-                                ? 'Creating owner…'
+                                ? 'Creating shop…'
                                 : 'Signing in…')
                             : (showOwnerSetup
                                 ? 'Create owner account'
@@ -327,6 +347,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         onPressed: busyAny ? null : _signInWithGoogle,
                       ),
                       const SizedBox(height: 6),
+                      Text(
+                        'Each new owner gets their own private cloud shop.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
                       if (showOwnerSetup)
                         Center(
                           child: TextButton(
@@ -339,17 +368,34 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: const Text('Back to Sign in'),
                           ),
                         )
-                      else
+                      else ...[
                         Center(
                           child: TextButton(
                             onPressed: busyAny ? null : _forgotPassword,
                             child: const Text('Forgot password?'),
                           ),
                         ),
+                        Center(
+                          child: TextButton(
+                            onPressed: busyAny
+                                ? null
+                                : () => setState(() {
+                                      _setupMode = true;
+                                      _error = null;
+                                    }),
+                            child: const Text(
+                                'New shop owner? Create owner account'),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
+                if (shopProvider != null) ...[
+                  const ShopConnectCard(compact: true),
+                  const SizedBox(height: 12),
+                ],
                 AppCard(
                   color: AppColors.primarySoft,
                   borderColor: AppColors.infoBorder,
@@ -401,7 +447,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 if (feedbackProvider != null) ...[
                   const SizedBox(height: 22),
-                  _PublicReviewsSection(provider: feedbackProvider),
+                  _PublicReviewsSection(
+                    provider: feedbackProvider,
+                    connectedToShop: shopProvider?.hasShop ?? true,
+                  ),
                 ],
                 const SizedBox(height: 24),
               ],
@@ -477,16 +526,21 @@ class _GoogleSignInButton extends StatelessWidget {
 }
 
 class _PublicReviewsSection extends StatefulWidget {
-  const _PublicReviewsSection({required this.provider});
+  const _PublicReviewsSection({
+    required this.provider,
+    required this.connectedToShop,
+  });
 
   final FeedbackProvider provider;
+  final bool connectedToShop;
 
   @override
   State<_PublicReviewsSection> createState() => _PublicReviewsSectionState();
 }
 
 class _PublicReviewsSectionState extends State<_PublicReviewsSection> {
-  late final Stream<List<FeedbackEntry>> _stream = widget.provider.watchAll();
+  late final Stream<List<FeedbackEntry>> _stream =
+      widget.provider.watchPublicReviews();
 
   @override
   Widget build(BuildContext context) {
@@ -550,7 +604,9 @@ class _PublicReviewsSectionState extends State<_PublicReviewsSection> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Customer ratings and reviews will appear here after orders are rated.',
+                        widget.connectedToShop
+                            ? 'Customer ratings and reviews will appear here after orders are rated.'
+                            : 'Connect a Shop Code above to see customer reviews for your laundry shop.',
                         style: GoogleFonts.dmSans(
                           fontSize: 13.5,
                           color: AppColors.muted,

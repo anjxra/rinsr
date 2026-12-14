@@ -20,6 +20,8 @@ import '../../data/repositories/repositories.dart';
 import '../../models/enums.dart';
 import '../notifications/sms_provider.dart';
 import '../settings/settings_provider.dart';
+import '../shop/shop_code_banner.dart';
+import '../shop/shop_provider.dart';
 import 'bookings_provider.dart';
 
 /// Screen 16: customer books a drop-off or doorstep pickup.
@@ -64,6 +66,16 @@ class _BookScreenState extends State<BookScreen> {
 
   Future<void> _confirm() async {
     if (_saving) return;
+    ShopProvider? shop;
+    try {
+      shop = context.read<ShopProvider>();
+    } on ProviderNotFoundException {
+      shop = null;
+    }
+    if (shop != null && !shop.hasShop) {
+      final connected = await showShopCodeDialog(context);
+      if (connected == null || !mounted) return;
+    }
     final valid = _formKey.currentState!.validate();
     final slotMissing = _slot == null;
     setState(() => _slotError = slotMissing ? 'Please choose a time slot.' : null);
@@ -122,6 +134,8 @@ class _BookScreenState extends State<BookScreen> {
         onPressed: _saving ? null : _confirm,
       ),
       children: [
+        const ShopConnectCard(compact: true),
+        const SizedBox(height: 14),
         Form(
           key: _formKey,
           child: Column(

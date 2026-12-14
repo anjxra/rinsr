@@ -9,6 +9,7 @@ import '../../models/enums.dart';
 import '../../models/feedback_entry.dart';
 import '../../models/order.dart';
 import '../../models/order_lookup.dart';
+import '../../models/shop_profile.dart';
 import '../../models/shop_settings.dart';
 import '../../models/sms_log.dart';
 import '../../models/weather_info.dart';
@@ -361,6 +362,9 @@ class MockFeedbackRepository implements FeedbackRepository {
   }
 
   @override
+  Stream<List<FeedbackEntry>> watchPublicReviews() => watchAll();
+
+  @override
   Future<void> submit(FeedbackEntry entry, String mobile) async {
     final id = OrderLookup.key(entry.orderNo, mobile);
     final stored = FeedbackEntry(
@@ -462,6 +466,41 @@ class MockWeatherRepository implements WeatherRepository {
       );
 }
 
+class MockShopRepository implements ShopRepository {
+  MockShopRepository({List<ShopProfile>? initial})
+      : _shops = {
+          for (final s in initial ??
+              const [
+                ShopProfile(
+                  shopId: 'shop_owner_1',
+                  shopCode: 'RN1001',
+                  shopName: 'Rinsr Laundry',
+                  ownerUid: 'owner_1',
+                ),
+              ])
+            s.shopCode.toUpperCase(): s,
+        };
+
+  final Map<String, ShopProfile> _shops;
+
+  @override
+  Future<ShopProfile?> findByCode(String shopCode) async =>
+      _shops[shopCode.trim().toUpperCase()];
+
+  @override
+  Future<void> updateShopName({
+    required String shopId,
+    required String shopCode,
+    required String shopName,
+  }) async {
+    final key = shopCode.trim().toUpperCase();
+    final existing = _shops[key];
+    if (existing != null) {
+      _shops[key] = existing.copyWith(shopName: shopName);
+    }
+  }
+}
+
 class MockAuthRepository implements AuthRepository, UserRepository {
   MockAuthRepository({List<AppUser>? initialUsers, AppUser? signedInUser})
       : _users = initialUsers ??
@@ -496,6 +535,12 @@ class MockAuthRepository implements AuthRepository, UserRepository {
   void _emit() => _controller.add(List.unmodifiable(_users));
 
   @override
+  bool get supportsDirectPasswordChange => true;
+
+  @override
+  bool get supportsEmailEdit => true;
+
+  @override
   Future<AppUser?> restore() async => _current;
 
   @override
@@ -507,6 +552,7 @@ class MockAuthRepository implements AuthRepository, UserRepository {
     required String email,
     required String password,
     bool allowGoogle = true,
+    String shopName = '',
   }) async {
     final cleanEmail = email.trim().toLowerCase();
     final created = AppUser(

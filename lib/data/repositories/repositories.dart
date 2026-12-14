@@ -4,6 +4,7 @@ import '../../models/enums.dart';
 import '../../models/feedback_entry.dart';
 import '../../models/order.dart';
 import '../../models/order_lookup.dart';
+import '../../models/shop_profile.dart';
 import '../../models/shop_settings.dart';
 import '../../models/sms_log.dart';
 import '../../models/weather_info.dart';
@@ -89,13 +90,25 @@ abstract class BookingRepository {
 }
 
 abstract class FeedbackRepository {
-  /// Owner only.
+  /// Owner only (full feedback with real customer name & order number).
   Stream<List<FeedbackEntry>> watchAll();
+
+  /// Public customer-safe reviews (masked names) shown on the Login screen.
+  Stream<List<FeedbackEntry>> watchPublicReviews() => watchAll();
 
   /// Customers send feedback without an account. One per order.
   Future<void> submit(FeedbackEntry entry, String mobile);
 
   Future<void> delete(String id);
+}
+
+abstract class ShopRepository {
+  Future<ShopProfile?> findByCode(String shopCode);
+  Future<void> updateShopName({
+    required String shopId,
+    required String shopCode,
+    required String shopName,
+  });
 }
 
 abstract class SettingsRepository {

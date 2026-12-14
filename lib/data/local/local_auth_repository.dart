@@ -99,6 +99,12 @@ class LocalAuthRepository implements AuthRepository, UserRepository {
   }
 
   @override
+  bool get supportsDirectPasswordChange => true;
+
+  @override
+  bool get supportsEmailEdit => true;
+
+  @override
   Future<bool> hasAnyUser() async {
     final rows = await _db.rawQuery('SELECT COUNT(*) AS cnt FROM users');
     final cnt = (rows.first['cnt'] as num?)?.toInt() ?? 0;
@@ -129,6 +135,7 @@ class LocalAuthRepository implements AuthRepository, UserRepository {
     required String email,
     required String password,
     bool allowGoogle = true,
+    String shopName = '',
   }) async {
     final cleanName = name.trim();
     final cleanEmail = _normEmail(email);

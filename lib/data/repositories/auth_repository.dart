@@ -17,12 +17,13 @@ abstract class AuthRepository {
   /// Whether at least one local account exists on this device.
   Future<bool> hasAnyUser();
 
-  /// Creates the very first owner account on a fresh device and signs in.
+  /// Creates a new owner account (and isolated shop workspace) and signs in.
   Future<AppUser> createInitialOwner({
     required String name,
     required String email,
     required String password,
     bool allowGoogle = true,
+    String shopName = '',
   });
 
   /// Throws [AuthFailure] with a readable message when it fails.
@@ -37,6 +38,13 @@ abstract class AuthRepository {
 }
 
 abstract class UserRepository {
+  /// True when the owner can directly overwrite another user's password locally.
+  /// False in Firebase Auth mode, where password reset emails are sent instead.
+  bool get supportsDirectPasswordChange => true;
+
+  /// True when the owner can edit an existing account's email address.
+  bool get supportsEmailEdit => true;
+
   Stream<List<AppUser>> watchAll();
   Future<List<AppUser>> listAll();
   Future<AppUser?> findByUid(String uid);

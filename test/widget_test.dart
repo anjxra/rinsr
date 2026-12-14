@@ -1325,6 +1325,7 @@ class _FakeAuthRepo implements AuthRepository {
     required String email,
     required String password,
     bool allowGoogle = true,
+    String shopName = '',
   }) async =>
       (await restore())!;
 

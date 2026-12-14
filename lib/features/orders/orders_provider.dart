@@ -54,6 +54,12 @@ class OrdersProvider extends ChangeNotifier {
     _orders = [];
     _hasData = false;
     _lastError = null;
+    notifyListeners();
+  }
+
+  void restartWatching() {
+    stopWatching();
+    startWatching();
   }
 
   @override

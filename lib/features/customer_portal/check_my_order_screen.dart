@@ -20,6 +20,8 @@ import '../../models/enums.dart';
 import '../../models/order_lookup.dart';
 import '../orders/orders_provider.dart';
 import '../settings/settings_provider.dart';
+import '../shop/shop_code_banner.dart';
+import '../shop/shop_provider.dart';
 
 /// Screen 15: no login. The order number AND the mobile number are needed.
 class CheckMyOrderScreen extends StatefulWidget {
@@ -54,6 +56,16 @@ class _CheckMyOrderScreenState extends State<CheckMyOrderScreen> {
 
   Future<void> _check() async {
     if (_checking || !_formKey.currentState!.validate()) return;
+    ShopProvider? shop;
+    try {
+      shop = context.read<ShopProvider>();
+    } on ProviderNotFoundException {
+      shop = null;
+    }
+    if (shop != null && !shop.hasShop) {
+      final connected = await showShopCodeDialog(context);
+      if (connected == null || !mounted) return;
+    }
     setState(() {
       _checking = true;
       _error = null;
@@ -100,6 +112,8 @@ class _CheckMyOrderScreenState extends State<CheckMyOrderScreen> {
     return PageScaffold(
       title: 'Check my order',
       children: [
+        const ShopConnectCard(compact: true),
+        const SizedBox(height: 12),
         Text(
           'Enter your order number and the mobile number used at drop-off.',
           style: GoogleFonts.dmSans(fontSize: 14, color: AppColors.muted),

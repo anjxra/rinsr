@@ -6,118 +6,251 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function hasRole(role) {
-      return isSignedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    function authEmail() {
+      return isSignedIn() && request.auth.token.email is string
+        ? request.auth.token.email.lower()
+        : '';
     }
 
-    function isOwner() {
-      return hasRole('owner');
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
     }
 
-    function isStaffOrOwner() {
-      return isOwner() || hasRole('staff');
+    function userExists() {
+      return isSignedIn() && exists(userPath(request.auth.uid));
     }
 
-    function slotLimit() {
-      return exists(/databases/$(database)/documents/settings/shop)
-        ? (get(/databases/$(database)/documents/settings/shop).data.get('bookingsPerSlot', 3) is int
-            ? get(/databases/$(database)/documents/settings/shop).data.get('bookingsPerSlot', 3)
+    function userData() {
+      return get(userPath(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return userExists() && userData().get('active', true) == true;
+    }
+
+    function isShopOwner(shopId) {
+      return shopId is string
+        && shopId != ''
+        && isActiveUser()
+        && userData().get('shopId', '') == shopId
+        && userData().get('role', '') == 'owner';
+    }
+
+    function isShopStaffOrOwner(shopId) {
+      return shopId is string
+        && shopId != ''
+        && isActiveUser()
+        && userData().get('shopId', '') == shopId
+        && (userData().get('role', '') == 'owner'
+            || userData().get('role', '') == 'staff');
+    }
+
+    function invitePath(email) {
+      return /databases/$(database)/documents/pendingInvites/$(email);
+    }
+
+    function hasValidPendingInviteFor(shopId, role) {
+      return authEmail() != ''
+        && exists(invitePath(authEmail()))
+        && get(invitePath(authEmail())).data.get('active', true) == true
+        && get(invitePath(authEmail())).data.shopId == shopId
+        && get(invitePath(authEmail())).data.role == role;
+    }
+
+    function shopSlotLimit(shopId) {
+      return exists(/databases/$(database)/documents/shops/$(shopId)/settings/shop)
+        ? (get(/databases/$(database)/documents/shops/$(shopId)/settings/shop).data.get('bookingsPerSlot', 3) is int
+            ? get(/databases/$(database)/documents/shops/$(shopId)/settings/shop).data.get('bookingsPerSlot', 3)
             : 3)
         : 3;
     }
 
-    // Signed-in users can read only their own profile; nobody can write it from the app.
+    // ---- Top-level multi-tenant user profiles ----
     match /users/{uid} {
-      allow read: if isSignedIn() && request.auth.uid == uid;
-      allow write: if false;
+      allow get: if (isSignedIn() && request.auth.uid == uid)
+                 || (resource != null
+                     && isShopOwner(resource.data.get('shopId', '')));
+      allow list: if false;
+
+      // 1) New owner provisioning their own private shop `shop_{uid}`.
+      // 2) Invited staff claiming their own `pendingInvites/{email}`.
+      // 3) Shop owner provisioning a staff/owner member inside their own shop.
+      allow create: if (isSignedIn()
+                        && request.auth.uid == uid
+                        && request.resource.data.role == 'owner'
+                        && request.resource.data.shopId == 'shop_' + request.auth.uid
+                        && request.resource.data.get('active', true) == true)
+                    || (isSignedIn()
+                        && request.auth.uid == uid
+                        && request.resource.data.shopId is string
+                        && request.resource.data.role is string
+                        && hasValidPendingInviteFor(
+                             request.resource.data.shopId,
+                             request.resource.data.role
+                           )
+                        && request.resource.data.get('active', true) == true)
+                    || (request.resource.data.shopId is string
+                        && isShopOwner(request.resource.data.shopId));
+
+      // 1) Legacy owner upgrading their own profile to `shop_{uid}`.
+      // 2) Shop owner updating members (or their own shopName) inside their own shop.
+      allow update: if (isSignedIn()
+                        && request.auth.uid == uid
+                        && resource.data.get('role', '') == 'owner'
+                        && resource.data.get('shopId', '') == ''
+                        && request.resource.data.shopId == 'shop_' + request.auth.uid
+                        && request.resource.data.role == 'owner')
+                    || (isShopOwner(resource.data.get('shopId', ''))
+                        && request.resource.data.shopId == resource.data.shopId);
+
+      // Shop owner removing another user in their own shop.
+      allow delete: if isShopOwner(resource.data.get('shopId', ''))
+                    && request.auth.uid != uid;
     }
 
-    // Shop settings: only the owner can edit them.
-    // Staff and customers read them for rates, slot limit and stamps target.
-    match /settings/{doc} {
-      allow read: if true;
-      allow write: if isOwner();
+    // ---- Pending Google Sign-In staff invites keyed by normalized email ----
+    match /pendingInvites/{email} {
+      allow get: if isSignedIn()
+                 && (authEmail() == email
+                     || resource == null
+                     || isShopOwner(resource.data.get('shopId', '')));
+      allow list: if false;
+      allow create: if request.resource.data.shopId is string
+                    && isShopOwner(request.resource.data.shopId);
+      allow update: if isShopOwner(resource.data.get('shopId', ''))
+                    && request.resource.data.shopId == resource.data.shopId;
+      allow delete: if isShopOwner(resource.data.get('shopId', ''))
+                    || (isSignedIn() && authEmail() == email);
     }
 
-    // Staff and owner manage orders, customers and the order-number counter.
-    match /orders/{orderNo} {
-      allow read, write: if isStaffOrOwner();
-    }
-
-    match /counters/{counterId} {
-      allow read, write: if isStaffOrOwner();
-    }
-
-    match /customers/{mobile} {
-      allow read, create, update: if isStaffOrOwner();
-      allow delete: if false;
-    }
-
-    // Customer lookup doc id is "{orderNo}_{mobile}".
-    // Customers can read one doc only when they know both numbers; listing is staff/owner only.
-    match /orderLookup/{lookupId} {
+    // ---- Public Shop Code lookup index (get by exact code only, never list) ----
+    match /shopCodes/{code} {
       allow get: if true;
-      allow list, write: if isStaffOrOwner();
+      allow list: if false;
+      allow create: if request.resource.data.shopId is string
+                    && isShopOwner(request.resource.data.shopId);
+      allow update: if isShopOwner(resource.data.get('shopId', ''))
+                    && request.resource.data.shopId == resource.data.shopId;
+      allow delete: if isShopOwner(resource.data.get('shopId', ''));
     }
 
-    // Slot counters hold only date, slot and count (no customer details).
-    // Public creates/increments are capped at bookingsPerSlot.
-    match /slotCounts/{slotKey} {
-      allow read: if true;
-      allow create: if (request.resource.data.count == 1 && slotLimit() >= 1)
-                    || isStaffOrOwner();
-      allow update: if (resource.data.count is int
-                        && request.resource.data.count == resource.data.count + 1
-                        && request.resource.data.count <= slotLimit())
-                    || isStaffOrOwner();
-      allow delete: if isStaffOrOwner();
-    }
+    // ---- Isolated per-owner shop workspaces: `shops/{shopId}/**` ----
+    match /shops/{shopId} {
+      allow get: if isShopStaffOrOwner(shopId)
+                 || (isSignedIn() && shopId == 'shop_' + request.auth.uid);
+      allow list: if false;
+      allow create: if isSignedIn()
+                    && shopId == 'shop_' + request.auth.uid
+                    && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isShopOwner(shopId)
+                    || (isSignedIn()
+                        && shopId == 'shop_' + request.auth.uid
+                        && resource.data.ownerUid == request.auth.uid);
+      allow delete: if false;
 
-    // Bookings contain customer details, so only staff/owner can read or delete.
-    // Creating a booking must atomically increment slotCounts within bookingsPerSlot.
-    match /bookings/{bookingId} {
-      allow read, update, delete: if isStaffOrOwner();
-      allow create: if request.resource.data.slotKey is string
-                    && (
-                      (!exists(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey))
-                        && getAfter(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey)).data.count == 1
-                        && slotLimit() >= 1)
-                      ||
-                      (exists(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey))
-                        && getAfter(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey)).data.count
-                           == get(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey)).data.count + 1
-                        && getAfter(/databases/$(database)/documents/slotCounts/$(request.resource.data.slotKey)).data.count <= slotLimit())
-                    );
-    }
+      // Shop User Management directory (owner + staff of this shop only).
+      match /members/{memberId} {
+        allow read: if isShopOwner(shopId)
+                    || (isSignedIn() && request.auth.uid == memberId);
+        allow create: if isShopOwner(shopId)
+                      || (isSignedIn()
+                          && request.auth.uid == memberId
+                          && isShopStaffOrOwner(shopId));
+        allow update: if isShopOwner(shopId);
+        allow delete: if isShopOwner(shopId)
+                      || (isShopStaffOrOwner(shopId)
+                          && resource.data.get('pendingInvite', false) == true
+                          && resource.data.get('email', '') == authEmail());
+      }
 
-    // Feedback doc id is "{orderNo}_{mobile}".
-    // Customers can submit for an existing order; only the owner can read or delete.
-    match /feedback/{id} {
-      allow create, update: if exists(/databases/$(database)/documents/orderLookup/$(id))
-                            && request.resource.data.rating is int
-                            && request.resource.data.rating >= 1
-                            && request.resource.data.rating <= 5;
-      allow read, delete: if isOwner();
-    }
+      // Shop settings: readable when connected by Shop Code, editable by owner only.
+      match /settings/{doc} {
+        allow get: if true;
+        allow list: if isShopStaffOrOwner(shopId);
+        allow write: if isShopOwner(shopId);
+      }
 
-    // Reports are owner only.
-    match /reports/{doc} {
-      allow read, write: if isOwner();
-    }
+      // Sequential order counter for this shop.
+      match /counters/{counterId} {
+        allow read, write: if isShopStaffOrOwner(shopId);
+      }
 
-    // Simulated SMS and email logs (written by Cloud Functions or in-app simulated mode).
-    // Signed-in staff/owner can read, create, and retry; unauthenticated bookings can log a booking reminder.
-    match /sms_logs/{logId} {
-      allow read, update, delete: if isStaffOrOwner();
-      allow create: if isStaffOrOwner()
-                    || (request.resource.data.type == 'bookingReminder'
-                        && request.resource.data.mobile is string);
-    }
+      // Customers are strictly archive-only (never deleted).
+      match /customers/{customerId} {
+        allow read, create, update: if isShopStaffOrOwner(shopId);
+        allow delete: if false;
+      }
 
-    match /email_requests/{requestId} {
-      allow read, write: if isStaffOrOwner();
+      // Full order records for this shop's staff and owner.
+      match /orders/{orderNo} {
+        allow read, write: if isShopStaffOrOwner(shopId);
+      }
+
+      // Customer-safe lookup doc `{orderNo}_{mobile}`: single-doc get only.
+      match /orderLookup/{lookupId} {
+        allow get: if true;
+        allow list, write: if isShopStaffOrOwner(shopId);
+      }
+
+      // Booking slot capacity counters (no customer PII).
+      match /slotCounts/{slotKey} {
+        allow read: if true;
+        allow create: if (request.resource.data.count == 1
+                          && shopSlotLimit(shopId) >= 1)
+                      || isShopStaffOrOwner(shopId);
+        allow update: if (resource.data.count is int
+                          && request.resource.data.count == resource.data.count + 1
+                          && request.resource.data.count <= shopSlotLimit(shopId))
+                      || isShopStaffOrOwner(shopId);
+        allow delete: if isShopStaffOrOwner(shopId);
+      }
+
+      // Customer bookings: atomic slot-count increment required on public create.
+      match /bookings/{bookingId} {
+        allow read, update, delete: if isShopStaffOrOwner(shopId);
+        allow create: if isShopStaffOrOwner(shopId)
+                      || (request.resource.data.slotKey is string
+                          && (
+                            (!exists(/databases/$(database)/documents/shops/$(shopId)/slotCounts/$(request.resource.data.slotKey))
+                              && getAfter(/databases/$(database)/documents/shops/$(shopId)/slotCounts/$(request.resource.data.slotKey)).data.count == 1
+                              && shopSlotLimit(shopId) >= 1)
+                            ||
+                            (exists(/databases/$(database)/documents/shops/$(shopId)/slotCounts/$(request.resource.data.slotKey))
+                              && getAfter(/databases/$(database)/documents/shops/$(shopId)/slotCounts/$(request.resource.data.slotKey)).data.count
+                                 == get(/databases/$(database)/documents/shops/$(shopId)/slotCounts/$(request.resource.data.slotKey)).data.count + 1
+                              && getAfter(/databases/$(database)/documents/shops/$(shopId)/slotCounts/$(request.resource.data.slotKey)).data.count <= shopSlotLimit(shopId))
+                          ));
+      }
+
+      // Full customer feedback (staff/owner of this shop; customers can submit for valid orders).
+      match /feedback/{id} {
+        allow create, update: if isShopStaffOrOwner(shopId)
+                              || (exists(/databases/$(database)/documents/shops/$(shopId)/orderLookup/$(id))
+                                  && request.resource.data.rating is int
+                                  && request.resource.data.rating >= 1
+                                  && request.resource.data.rating <= 5);
+        allow read, delete: if isShopStaffOrOwner(shopId);
+      }
+
+      // Public masked customer reviews shown on the Login screen (no raw name/mobile).
+      match /publicReviews/{id} {
+        allow read: if true;
+        allow create, update: if isShopStaffOrOwner(shopId)
+                              || (exists(/databases/$(database)/documents/shops/$(shopId)/orderLookup/$(id))
+                                  && request.resource.data.rating is int
+                                  && request.resource.data.rating >= 1
+                                  && request.resource.data.rating <= 5
+                                  && request.resource.data.maskedName is string);
+        allow delete: if isShopStaffOrOwner(shopId);
+      }
+
+      // SMS & email delivery logs.
+      match /sms_logs/{logId} {
+        allow read, update, delete: if isShopStaffOrOwner(shopId);
+        allow create: if isShopStaffOrOwner(shopId)
+                      || (request.resource.data.type == 'bookingReminder'
+                          && request.resource.data.mobile is string);
+      }
     }
 
     // Everything else stays closed.

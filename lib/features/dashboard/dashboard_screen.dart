@@ -19,6 +19,8 @@ import '../notifications/sms_provider.dart';
 import '../orders/orders_provider.dart';
 import '../orders/widgets/orders_stream_builder.dart';
 import '../settings/settings_provider.dart';
+import '../shop/shop_code_banner.dart';
+import '../users/users_provider.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key, this.onSelectStatus});
@@ -63,9 +65,23 @@ class DashboardScreen extends StatelessWidget {
     final orders = context.read<OrdersProvider>();
     final customers = context.read<CustomersProvider>();
     final sms = context.read<SmsProvider>();
+    BookingsProvider? bookings;
+    try {
+      bookings = context.read<BookingsProvider>();
+    } on ProviderNotFoundException {
+      bookings = null;
+    }
+    UsersProvider? users;
+    try {
+      users = context.read<UsersProvider>();
+    } on ProviderNotFoundException {
+      users = null;
+    }
     navigator.popUntil((r) => r.isFirst);
     orders.stopWatching();
     customers.stopWatching();
+    bookings?.stopWatching();
+    users?.stopWatching();
     sms.stopWatching();
     await session.signOut();
   }
@@ -159,7 +175,9 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
+            const ShopWorkspaceBanner(),
+            const SizedBox(height: 12),
             if (activeBookings.isNotEmpty) ...[
               _BookingAlertCard(
                 count: activeBookings.length,

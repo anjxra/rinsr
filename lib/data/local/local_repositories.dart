@@ -812,6 +812,9 @@ class LocalFeedbackRepository implements FeedbackRepository {
       });
 
   @override
+  Stream<List<FeedbackEntry>> watchPublicReviews() => watchAll();
+
+  @override
   Future<void> submit(FeedbackEntry entry, String mobile) async {
     final clean = _cleanMobile(mobile);
     final id = OrderLookup.key(entry.orderNo, clean);

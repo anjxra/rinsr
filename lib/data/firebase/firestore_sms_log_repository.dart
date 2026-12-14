@@ -2,45 +2,62 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../models/sms_log.dart';
 import '../repositories/repositories.dart';
+import '../shop/shop_scope.dart';
 import 'firestore_helpers.dart';
 
-/// Simulated SMS & email delivery logs stored in `sms_logs`.
+/// Multi-tenant SMS & email delivery logs stored in `shops/{shopId}/sms_logs`.
 class FirestoreSmsLogRepository implements SmsLogRepository {
-  FirestoreSmsLogRepository([FirebaseFirestore? db])
+  FirestoreSmsLogRepository(this._shopScope, [FirebaseFirestore? db])
       : _db = db ?? FirebaseFirestore.instance;
 
+  final ShopScope _shopScope;
   final FirebaseFirestore _db;
 
-  CollectionReference<Map<String, dynamic>> get _logs =>
-      _db.collection('sms_logs');
+  CollectionReference<Map<String, dynamic>> _logs(String shopId) =>
+      _db.collection('shops').doc(shopId).collection('sms_logs');
+
+  String _requireShopId() {
+    final id = _shopScope.activeShopId;
+    if (id.isEmpty) {
+      throw const DomainException('No active shop workspace is connected.');
+    }
+    return id;
+  }
 
   @override
-  Stream<List<SmsLog>> watchAll() =>
-      _logs.orderBy('createdAt', descending: true).snapshots().map(
-            (snap) => snap.docs.map(_fromDoc).toList(),
-          );
+  Stream<List<SmsLog>> watchAll() => _shopScope.switchStream(
+        (shopId) => _logs(shopId)
+            .orderBy('createdAt', descending: true)
+            .snapshots()
+            .map((snap) => snap.docs.map(_fromDoc).toList()),
+        emptyValue: const <SmsLog>[],
+      );
 
   @override
   Future<SmsLog> add(SmsLog log) async {
-    final doc = _logs.doc();
+    final shopId = _requireShopId();
+    final doc = _logs(shopId).doc();
     await doc.set(_toMap(log));
     return log.copyWith(id: doc.id);
   }
 
   @override
   Future<void> update(SmsLog log) {
+    final shopId = _requireShopId();
     if (log.id.isEmpty) return add(log);
-    return _logs.doc(log.id).set(_toMap(log));
+    return _logs(shopId).doc(log.id).set(_toMap(log));
   }
 
   @override
   Future<bool> hasUnclaimedLog(String orderNo) async {
-    final snap = await _logs
+    final shopId = _shopScope.activeShopId;
+    if (shopId.isEmpty) return false;
+    final snap = await _logs(shopId)
         .where('orderNo', isEqualTo: orderNo)
-        .where('type', isEqualTo: NotificationType.unclaimedSms.name)
-        .limit(1)
         .get();
-    return snap.docs.isNotEmpty;
+    return snap.docs.any(
+      (d) => d.data()['type'] == NotificationType.unclaimedSms.name,
+    );
   }
 
   Map<String, dynamic> _toMap(SmsLog log) => {

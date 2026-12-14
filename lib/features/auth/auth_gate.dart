@@ -17,6 +17,8 @@ class AuthGate extends StatelessWidget {
     if (session.isRestoring) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    return session.isSignedIn ? const MainShell() : const LoginScreen();
+    return session.isSignedIn
+        ? MainShell(key: ValueKey(session.user?.uid ?? 'signed_in'))
+        : const LoginScreen();
   }
 }

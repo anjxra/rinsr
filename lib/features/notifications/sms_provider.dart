@@ -64,6 +64,11 @@ class SmsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void restartWatching() {
+    stopWatching();
+    startWatching();
+  }
+
   @override
   void dispose() {
     _sub?.cancel();
@@ -274,8 +279,18 @@ class SmsProvider extends ChangeNotifier {
 
   Future<SmsLog> sendEmailReceipt(Order order) async {
     final email = order.email.trim();
+    final rushAmount = order.rush ? order.rushFee : 0.0;
     final message = _asciiSms(
-      'Rinsr receipt for Order #${order.orderNo} (${order.service.label}, ${kgText(order.weightKg)} kg): ${peso(order.total)}.',
+      'Hi ${order.customerName},\n'
+      'Here is your official digital receipt for Order #${order.orderNo}.\n\n'
+      'Service: ${order.service.label}\n'
+      'Weight: ${kgText(order.weightKg)} kg\n'
+      'Price per kilo: ${peso(order.pricePerKg)}\n'
+      'Rush fee: ${peso(rushAmount)}\n'
+      'Total: ${peso(order.total)}\n'
+      'Payment: ${order.paymentStatus.label}\n'
+      'Estimated ready: ${longDate(order.estimatedReadyDate)}\n\n'
+      'Thank you for choosing Rinsr!',
     );
     final result = await _gateway.sendEmail(
       email: email,
@@ -318,9 +333,24 @@ class SmsProvider extends ChangeNotifier {
       notifyListeners();
       return saved;
     } catch (_) {
+      // If the SIM already delivered the SMS, preserve success in-memory rather
+      // than falsely telling the user the SMS failed.
+      if (log.success) {
+        final localSaved = log.id.isEmpty
+            ? log.copyWith(id: 'local-${DateTime.now().microsecondsSinceEpoch}')
+            : log;
+        if (localSaved.type == NotificationType.readySms) {
+          _localFallback.remove(localSaved.orderNo);
+        }
+        _upsertLocal(localSaved);
+        notifyListeners();
+        return localSaved;
+      }
       final failed = log.copyWith(
         success: false,
-        error: 'Check the mobile number or the internet connection, then try again.',
+        error: log.error.isNotEmpty
+            ? log.error
+            : 'Check the mobile number or the internet connection, then try again.',
       );
       if (failed.type == NotificationType.readySms) {
         _localFallback[failed.orderNo] = failed;

@@ -6,36 +6,58 @@ import '../../core/utils/formatters.dart';
 import '../../models/booking.dart';
 import '../../models/enums.dart';
 import '../repositories/repositories.dart';
+import '../shop/shop_scope.dart';
 import 'firestore_helpers.dart';
 
-/// `bookings/{id}` plus one counter document per date and slot in
-/// `slotCounts/{yyyy-MM-dd_slotIndex}`. The counter is checked and raised
-/// inside a transaction, so a slot cannot go over its limit.
+/// Multi-tenant `shops/{shopId}/bookings/{id}` plus per-slot counters in
+/// `shops/{shopId}/slotCounts/{yyyy-MM-dd_slotIndex}`.
 class FirestoreBookingRepository implements BookingRepository {
-  FirestoreBookingRepository([FirebaseFirestore? db])
+  FirestoreBookingRepository(this._shopScope, [FirebaseFirestore? db])
       : _db = db ?? FirebaseFirestore.instance;
 
+  final ShopScope _shopScope;
   final FirebaseFirestore _db;
 
-  CollectionReference<Map<String, dynamic>> get _bookings =>
-      _db.collection('bookings');
-  CollectionReference<Map<String, dynamic>> get _slotCounts =>
-      _db.collection('slotCounts');
+  DocumentReference<Map<String, dynamic>> _shopDoc(String shopId) =>
+      _db.collection('shops').doc(shopId);
+
+  CollectionReference<Map<String, dynamic>> _bookings(String shopId) =>
+      _shopDoc(shopId).collection('bookings');
+
+  CollectionReference<Map<String, dynamic>> _slotCounts(String shopId) =>
+      _shopDoc(shopId).collection('slotCounts');
+
+  String _requireShopId({String? emptyMessage}) {
+    final id = _shopScope.activeShopId;
+    if (id.isEmpty) {
+      throw DomainException(
+        emptyMessage ?? 'No active shop workspace is connected.',
+      );
+    }
+    return id;
+  }
 
   @override
-  Stream<Map<String, int>> watchSlotCounts() => _slotCounts.snapshots().map(
-        (snap) => {for (final d in snap.docs) d.id: toInt(d.data()['count'])},
+  Stream<Map<String, int>> watchSlotCounts() => _shopScope.switchStream(
+        (shopId) => _slotCounts(shopId).snapshots().map(
+              (snap) =>
+                  {for (final d in snap.docs) d.id: toInt(d.data()['count'])},
+            ),
+        emptyValue: const <String, int>{},
       );
 
   @override
-  Stream<List<Booking>> watchAll() => _bookings.snapshots().map((snap) {
-        final list = snap.docs.map(_fromDoc).toList()
-          ..sort((a, b) {
-            final byDate = dateOnly(a.date).compareTo(dateOnly(b.date));
-            return byDate != 0 ? byDate : a.createdAt.compareTo(b.createdAt);
-          });
-        return list;
-      });
+  Stream<List<Booking>> watchAll() => _shopScope.switchStream(
+        (shopId) => _bookings(shopId).snapshots().map((snap) {
+          final list = snap.docs.map(_fromDoc).toList()
+            ..sort((a, b) {
+              final byDate = dateOnly(a.date).compareTo(dateOnly(b.date));
+              return byDate != 0 ? byDate : a.createdAt.compareTo(b.createdAt);
+            });
+          return list;
+        }),
+        emptyValue: const <Booking>[],
+      );
 
   @override
   Stream<List<Booking>> watchForDate(DateTime date) {
@@ -51,8 +73,9 @@ class FirestoreBookingRepository implements BookingRepository {
 
   @override
   Future<Booking?> byId(String bookingId) async {
-    if (bookingId.trim().isEmpty) return null;
-    final doc = await _bookings.doc(bookingId).get();
+    final shopId = _shopScope.activeShopId;
+    if (shopId.isEmpty || bookingId.trim().isEmpty) return null;
+    final doc = await _bookings(shopId).doc(bookingId).get();
     final d = doc.data();
     if (!doc.exists || d == null) return null;
     return _fromData(doc.id, d);
@@ -67,13 +90,17 @@ class FirestoreBookingRepository implements BookingRepository {
     required String mobile,
     required String address,
   }) async {
+    final shopId = _requireShopId(
+      emptyMessage:
+          'Enter the shop’s Shop Code first so we know which laundry shop to book with.',
+    );
     final day = dateOnly(date);
     final index = kTimeSlots.indexOf(slot);
     if (index < 0) throw ArgumentError('Invalid time slot: $slot');
     final key = slotKey(day, index);
-    final counterRef = _slotCounts.doc(key);
-    final bookingRef = _bookings.doc();
-    final settingsRef = _db.collection('settings').doc('shop');
+    final counterRef = _slotCounts(shopId).doc(key);
+    final bookingRef = _bookings(shopId).doc();
+    final settingsRef = _shopDoc(shopId).collection('settings').doc('shop');
     final createdAt = DateTime.now();
     final cleanMobile = mobile.replaceAll(RegExp(r'\s'), '');
     final cleanAddress = type == BookingType.pickup ? address.trim() : '';
@@ -122,15 +149,17 @@ class FirestoreBookingRepository implements BookingRepository {
 
   @override
   Future<void> updateStatus(Booking booking, BookingStatus status) async {
+    final shopId = _requireShopId();
     final docId = booking.docId;
     if (docId == null || docId.isEmpty) return;
-    await _bookings.doc(docId).update({'status': status.name});
+    await _bookings(shopId).doc(docId).update({'status': status.name});
   }
 
   @override
   Future<void> attachOrder(String bookingId, String orderNo) async {
+    final shopId = _requireShopId();
     if (bookingId.trim().isEmpty) return;
-    final ref = _bookings.doc(bookingId);
+    final ref = _bookings(shopId).doc(bookingId);
     await _db.runTransaction((tx) async {
       final snap = await tx.get(ref);
       final d = snap.data();
@@ -139,7 +168,8 @@ class FirestoreBookingRepository implements BookingRepository {
       if (existing.isNotEmpty) {
         throw BookingAlreadyOrderedException(existing);
       }
-      final type = enumByName(BookingType.values, d['type'], BookingType.dropOff);
+      final type =
+          enumByName(BookingType.values, d['type'], BookingType.dropOff);
       final fulfilled = type == BookingType.pickup
           ? BookingStatus.pickedUp
           : BookingStatus.droppedOff;
@@ -157,16 +187,17 @@ class FirestoreBookingRepository implements BookingRepository {
 
   @override
   Future<void> delete(Booking booking) async {
+    final shopId = _requireShopId();
     final docId = booking.docId;
     final key = booking.slotKey.isNotEmpty
         ? booking.slotKey
         : slotKey(booking.date, kTimeSlots.indexOf(booking.slot));
-    final counterRef = _slotCounts.doc(key);
+    final counterRef = _slotCounts(shopId).doc(key);
 
     await _db.runTransaction((tx) async {
       final counter = await tx.get(counterRef);
       if (docId != null && docId.isNotEmpty) {
-        tx.delete(_bookings.doc(docId));
+        tx.delete(_bookings(shopId).doc(docId));
       }
       if (counter.exists) {
         final count = toInt(counter.data()?['count']);
