@@ -17,6 +17,7 @@ class StarRating extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -25,18 +26,18 @@ class StarRating extends StatelessWidget {
             Icon(
               i <= rating ? Icons.star : Icons.star_border,
               size: size,
-              color: AppColors.star,
+              color: c.star,
             )
           else
             IconButton(
               tooltip: '$i star${i == 1 ? '' : 's'}',
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               padding: EdgeInsets.zero,
               iconSize: size,
               onPressed: () => onChanged!(i),
               icon: Icon(
                 Icons.star,
-                color: i <= rating ? AppColors.star : AppColors.starOff,
+                color: i <= rating ? c.star : c.starOff,
               ),
             ),
       ],

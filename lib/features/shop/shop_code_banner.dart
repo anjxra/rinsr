@@ -89,8 +89,8 @@ class _ShopCodeDialogState extends State<_ShopCodeDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Enter the Shop Code shown on the laundry shop’s Rinsr dashboard.',
-              style: GoogleFonts.dmSans(fontSize: 13.5, color: AppColors.muted),
+              'Enter the Shop Code found in the laundry shop’s Owner Settings.',
+              style: GoogleFonts.dmSans(fontSize: 13, color: AppColors.muted),
             ),
             const SizedBox(height: 12),
             if (_error != null) ...[

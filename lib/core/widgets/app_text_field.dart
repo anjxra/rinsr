@@ -4,10 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_colors.dart';
 
-TextStyle fieldLabelStyle() => GoogleFonts.dmSans(
-      fontSize: 13,
+TextStyle fieldLabelStyle([BuildContext? context]) => GoogleFonts.dmSans(
+      fontSize: 12.5,
       fontWeight: FontWeight.w700,
-      color: AppColors.text,
+      color: context != null ? AppColors.of(context).text : AppColors.text,
     );
 
 /// Error line under a field: red icon + bold red text (as on screen 05).
@@ -18,23 +18,24 @@ class FieldError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Icon(Icons.error_outline, size: 17, color: AppColors.error),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(Icons.error_outline, size: 15, color: c.error),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 5),
           Expanded(
             child: Text(
               message,
               style: GoogleFonts.dmSans(
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: AppColors.error,
+                color: c.error,
               ),
             ),
           ),
@@ -151,21 +152,22 @@ class _AppTextFieldBodyState extends State<_AppTextFieldBody> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final hasError = widget.state.hasError;
-    OutlineInputBorder border(Color c, double w) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: c, width: w),
+    OutlineInputBorder border(Color color, double w) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: color, width: w),
         );
 
     Widget? resolvedSuffix = widget.suffixIcon;
     if (widget.showPasswordToggle) {
       resolvedSuffix = IconButton(
         tooltip: _obscured ? 'Show password' : 'Hide password',
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
         icon: Icon(
           _obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-          size: 21,
-          color: AppColors.muted,
+          size: 19,
+          color: c.muted,
         ),
         onPressed: () => setState(() => _obscured = !_obscured),
       );
@@ -175,8 +177,8 @@ class _AppTextFieldBodyState extends State<_AppTextFieldBody> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (widget.label.isNotEmpty) ...[
-          Text(widget.label, style: fieldLabelStyle()),
-          const SizedBox(height: 6),
+          Text(widget.label, style: fieldLabelStyle(context)),
+          const SizedBox(height: 5),
         ],
         TextField(
           controller: widget.controller,
@@ -190,7 +192,7 @@ class _AppTextFieldBodyState extends State<_AppTextFieldBody> {
           onTap: widget.onTap,
           inputFormatters: widget.inputFormatters,
           textCapitalization: widget.textCapitalization,
-          style: GoogleFonts.dmSans(fontSize: 15),
+          style: GoogleFonts.dmSans(fontSize: 14, color: c.text),
           onChanged: (v) {
             widget.state.didChange(v);
             widget.onChanged?.call(v);
@@ -199,22 +201,22 @@ class _AppTextFieldBodyState extends State<_AppTextFieldBody> {
             hintText: widget.hint,
             prefixIcon: widget.prefixIcon,
             suffixIcon: resolvedSuffix,
-            fillColor: widget.fillColor,
+            fillColor: widget.fillColor ?? c.surface,
             enabledBorder: hasError
-                ? border(AppColors.error, 2)
-                : border(AppColors.inputBorder, 1),
+                ? border(c.error, 1.8)
+                : border(c.inputBorder, 1),
             focusedBorder: hasError
-                ? border(AppColors.error, 2)
-                : border(AppColors.primary, 2),
+                ? border(c.error, 1.8)
+                : border(c.primary, 1.8),
           ),
         ),
         if (hasError) FieldError(widget.state.errorText!),
         if (!hasError && widget.helper != null)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: 5),
             child: Text(
               widget.helper!,
-              style: GoogleFonts.dmSans(fontSize: 13, color: AppColors.muted),
+              style: GoogleFonts.dmSans(fontSize: 12, color: c.muted),
             ),
           ),
       ],
@@ -241,16 +243,18 @@ class AppDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: fieldLabelStyle()),
+        Text(label, style: fieldLabelStyle(context)),
         const SizedBox(height: 6),
         DropdownButtonFormField<T>(
           initialValue: value,
           isExpanded: true,
-          icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.muted),
-          style: GoogleFonts.dmSans(fontSize: 15, color: AppColors.text),
+          dropdownColor: c.surface,
+          icon: Icon(Icons.keyboard_arrow_down, color: c.muted),
+          style: GoogleFonts.dmSans(fontSize: 14, color: c.text),
           decoration: const InputDecoration(),
           items: [
             for (final item in items)

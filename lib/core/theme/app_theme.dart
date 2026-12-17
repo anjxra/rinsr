@@ -28,136 +28,156 @@ TextTheme _dmSans(TextTheme t) {
 class AppTheme {
   AppTheme._();
 
-  static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      brightness: Brightness.light,
-    ).copyWith(
-      primary: AppColors.primary,
-      onPrimary: AppColors.onPrimary,
-      primaryContainer: AppColors.primarySoft,
-      surface: AppColors.surface,
-      onSurface: AppColors.text,
-      error: AppColors.error,
-      outline: AppColors.inputBorder,
-      outlineVariant: AppColors.cardBorder,
-    );
+  static ThemeData light() => _build(AppPalette.light, Brightness.light);
+
+  static ThemeData dark() => _build(AppPalette.dark, Brightness.dark);
+
+  static ThemeData _build(AppPalette c, Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: c.primary,
+          brightness: brightness,
+        ).copyWith(
+          primary: c.primary,
+          onPrimary: c.onPrimary,
+          primaryContainer: c.primarySoft,
+          surface: c.surface,
+          onSurface: c.text,
+          error: c.error,
+          outline: c.inputBorder,
+          outlineVariant: c.cardBorder,
+        );
 
     final base = ThemeData(
       useMaterial3: true,
+      brightness: brightness,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.background,
+      scaffoldBackgroundColor: c.background,
+      extensions: [c],
     );
     final textTheme = _dmSans(
-      base.textTheme.apply(
-        bodyColor: AppColors.text,
-        displayColor: AppColors.text,
-      ),
+      base.textTheme.apply(bodyColor: c.text, displayColor: c.text),
     );
 
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: color, width: width),
         );
 
     return base.copyWith(
       textTheme: textTheme,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.background,
+      appBarTheme: AppBarTheme(
+        backgroundColor: c.background,
+        foregroundColor: c.text,
         surfaceTintColor: Colors.transparent,
       ),
+      dividerTheme: DividerThemeData(color: c.cardBorder),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: c.surface,
         isDense: true,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        hintStyle: GoogleFonts.dmSans(
-          color: AppColors.muted.withValues(alpha: 0.65),
-          fontSize: 15,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 11,
         ),
-        border: border(AppColors.inputBorder),
-        enabledBorder: border(AppColors.inputBorder),
-        focusedBorder: border(AppColors.primary, 2),
-        errorBorder: border(AppColors.error, 2),
-        focusedErrorBorder: border(AppColors.error, 2),
+        hintStyle: GoogleFonts.dmSans(
+          color: c.muted.withValues(alpha: 0.7),
+          fontSize: 13.5,
+        ),
+        border: border(c.inputBorder),
+        enabledBorder: border(c.inputBorder),
+        focusedBorder: border(c.primary, 1.8),
+        errorBorder: border(c.error, 1.8),
+        focusedErrorBorder: border(c.error, 1.8),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.onPrimary,
-          minimumSize: const Size(44, 52),
+          backgroundColor: c.primary,
+          foregroundColor: c.onPrimary,
+          minimumSize: const Size(44, 46),
           elevation: 0,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle:
-              GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: GoogleFonts.dmSans(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.surface,
-          foregroundColor: AppColors.text,
-          minimumSize: const Size(44, 52),
-          side: const BorderSide(color: AppColors.cardBorder, width: 1.5),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle:
-              GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w700),
+          backgroundColor: c.surface,
+          foregroundColor: c.text,
+          minimumSize: const Size(44, 46),
+          side: BorderSide(color: c.cardBorder, width: 1.4),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: GoogleFonts.dmSans(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.navActive,
-          minimumSize: const Size(44, 44),
-          textStyle:
-              GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.w700),
+          foregroundColor: c.navActive,
+          minimumSize: const Size(40, 40),
+          textStyle: GoogleFonts.dmSans(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 74,
-        backgroundColor: AppColors.surface,
+        height: 64,
+        backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.primarySoft,
+        indicatorColor: c.primarySoft,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            size: 24,
+            size: 22,
             color: states.contains(WidgetState.selected)
-                ? AppColors.navActive
-                : AppColors.muted,
+                ? c.navActive
+                : c.muted,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => GoogleFonts.dmSans(
-            fontSize: 12,
+            fontSize: 11.5,
             fontWeight: FontWeight.w700,
             color: states.contains(WidgetState.selected)
-                ? AppColors.navActive
-                : AppColors.muted,
+                ? c.navActive
+                : c.muted,
           ),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.surface,
+        backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         titleTextStyle: GoogleFonts.dmSans(
-          fontSize: 21,
+          fontSize: 18,
           fontWeight: FontWeight.w800,
-          color: AppColors.text,
+          color: c.text,
         ),
         contentTextStyle: GoogleFonts.dmSans(
-          fontSize: 15,
-          color: AppColors.muted,
+          fontSize: 13.5,
+          color: c.muted,
           height: 1.45,
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        backgroundColor: isDark
+            ? const Color(0xFF1F3843)
+            : const Color(0xFF10242B),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         contentTextStyle: GoogleFonts.dmSans(
-          fontSize: 14,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
           color: Colors.white,
         ),
@@ -165,9 +185,8 @@ class AppTheme {
       switchTheme: SwitchThemeData(
         thumbColor: const WidgetStatePropertyAll(Colors.white),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? AppColors.primary
-              : AppColors.starOff,
+          (states) =>
+              states.contains(WidgetState.selected) ? c.primary : c.starOff,
         ),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),

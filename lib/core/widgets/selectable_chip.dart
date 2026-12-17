@@ -12,11 +12,11 @@ class SelectableChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.caption,
-    this.radius = 22,
+    this.radius = 20,
     this.enabled = true,
-    this.height = 44,
-    this.fontSize = 15,
-    this.horizontalPadding = 16,
+    this.height = 38,
+    this.fontSize = 13,
+    this.horizontalPadding = 13,
     this.singleLine = false,
   });
 
@@ -33,16 +33,17 @@ class SelectableChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? AppColors.onPrimary : AppColors.text;
+    final c = AppColors.of(context);
+    final fg = selected ? c.onPrimary : c.text;
     final bg = !enabled
-        ? AppColors.receivedBg
+        ? c.receivedBg
         : selected
-            ? AppColors.primary
-            : AppColors.surface;
+            ? c.primary
+            : c.surface;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
       side: BorderSide(
-        color: selected ? AppColors.primary : AppColors.inputBorder,
+        color: selected ? c.primary : c.inputBorder,
       ),
     );
     return Material(
@@ -55,7 +56,7 @@ class SelectableChip extends StatelessWidget {
           constraints: BoxConstraints(minHeight: height, minWidth: 44),
           child: Padding(
             padding: EdgeInsets.symmetric(
-                horizontal: horizontalPadding, vertical: 8),
+                horizontal: horizontalPadding, vertical: 6),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -63,7 +64,9 @@ class SelectableChip extends StatelessWidget {
                   Text(
                     caption!,
                     style: GoogleFonts.dmSans(
-                        fontSize: 13, fontWeight: FontWeight.w500, color: fg),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: enabled ? fg : c.muted),
                   ),
                 singleLine
                     ? FittedBox(
@@ -75,7 +78,7 @@ class SelectableChip extends StatelessWidget {
                           style: GoogleFonts.dmSans(
                             fontSize: fontSize,
                             fontWeight: FontWeight.w700,
-                            color: enabled ? fg : AppColors.muted,
+                            color: enabled ? fg : c.muted,
                             decoration:
                                 enabled ? null : TextDecoration.lineThrough,
                           ),
@@ -87,7 +90,7 @@ class SelectableChip extends StatelessWidget {
                         style: GoogleFonts.dmSans(
                           fontSize: fontSize,
                           fontWeight: FontWeight.w700,
-                          color: enabled ? fg : AppColors.muted,
+                          color: enabled ? fg : c.muted,
                           decoration:
                               enabled ? null : TextDecoration.lineThrough,
                         ),

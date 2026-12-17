@@ -44,6 +44,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   DateTime? _pickupDate;
   String? _bookingId;
   String? _bookingType;
+  String _bookingAddress = '';
   bool _showBanner = false;
   bool _prefilled = false;
   bool _saving = false;
@@ -69,6 +70,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       _email.text = args['email'] ?? '';
       _bookingId = args['bookingId'];
       _bookingType = args['bookingType'];
+      _bookingAddress = args['address'] ?? '';
       if (_email.text.isEmpty && _mobile.text.isNotEmpty) {
         try {
           final existing =
@@ -172,6 +174,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         pickupDate: _pickupDate ?? estimated,
         estimatedReadyDate: estimated,
         customerStamps: stamps,
+        deliveryAddress: _bookingAddress,
       );
       if (_bookingId != null && _bookingId!.isNotEmpty && bookings != null) {
         await bookings.attachOrder(_bookingId!, order.orderNo);
@@ -211,6 +214,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final settingsProvider = context.watch<SettingsProvider>();
     final settings = settingsProvider.settings;
     final weather = settingsProvider.weather;
@@ -243,12 +247,14 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.dmSans(
-                        fontSize: 12.5,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.muted)),
+                        color: c.muted)),
                 Text(peso(total),
                     style: GoogleFonts.dmSans(
-                        fontSize: 24, fontWeight: FontWeight.w800)),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: c.text)),
               ],
             ),
           ),
@@ -378,23 +384,23 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
               ),
               const SizedBox(height: 16),
               AppCard(
-                color: _rush ? const Color(0xFFFFF6F2) : AppColors.surface,
-                borderColor: _rush ? AppColors.rushBg : AppColors.cardBorder,
+                color: _rush ? c.rushCardBg : c.surface,
+                borderColor: _rush ? c.rushBg : c.cardBorder,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 onTap: () => setState(() => _rush = !_rush),
                 child: Row(
                   children: [
                     Container(
-                      width: 38,
-                      height: 38,
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
-                        color: _rush ? AppColors.rushBg : AppColors.primarySoft,
+                        color: _rush ? c.rushBg : c.primarySoft,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
                         Icons.bolt_rounded,
-                        color: _rush ? AppColors.rushFg : AppColors.primary,
+                        color: _rush ? c.rushFg : c.primary,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -404,11 +410,13 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                         children: [
                           Text('Rush service',
                               style: GoogleFonts.dmSans(
-                                  fontSize: 16, fontWeight: FontWeight.w800)),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: c.text)),
                           Text(
                             'Done sooner, +${peso(settings.rushFee)} extra fee',
                             style: GoogleFonts.dmSans(
-                                fontSize: 13.5, color: AppColors.muted),
+                                fontSize: 12, color: c.muted),
                           ),
                         ],
                       ),
@@ -444,24 +452,27 @@ class _ReadOnlyField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: fieldLabelStyle()),
-        const SizedBox(height: 6),
+        Text(label, style: fieldLabelStyle(context)),
+        const SizedBox(height: 5),
         Container(
-          height: 48,
+          height: 44,
           width: double.infinity,
           alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: AppColors.primarySoft,
-            border: Border.all(color: AppColors.cardBorder),
-            borderRadius: BorderRadius.circular(14),
+            color: c.primarySoft,
+            border: Border.all(color: c.cardBorder),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Text(value,
               style: GoogleFonts.dmSans(
-                  fontSize: 15, fontWeight: FontWeight.w700)),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: c.text)),
         ),
       ],
     );

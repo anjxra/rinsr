@@ -22,10 +22,12 @@ class OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final parts = <String>[
       if (showDue) 'Due ${shortDate(order.pickupDate)}',
       '${kgText(order.weightKg)} kg',
       order.service.label,
+      if (order.deliveryOption.isDelivery) 'Delivery',
     ];
     final heading = showCustomer
         ? '#${order.orderNo} · ${order.customerName}'
@@ -49,23 +51,25 @@ class OrderCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.dmSans(
-                        fontSize: 16, fontWeight: FontWeight.w800),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: c.text,
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     parts.join(' · '),
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13.5, color: AppColors.muted),
+                    style: GoogleFonts.dmSans(fontSize: 12, color: c.muted),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   Text(
                     '${peso(order.total)} · ${order.paymentStatus.label}',
                     style: GoogleFonts.dmSans(
-                      fontSize: 13,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: order.paymentStatus.isPaid
-                          ? AppColors.readyFg
-                          : AppColors.dryingFg,
+                          ? c.readyFg
+                          : c.dryingFg,
                     ),
                   ),
                 ],
@@ -82,7 +86,7 @@ class OrderCard extends StatelessWidget {
                   children: [
                     if (order.rush) const StatusChip.rush(),
                     if (order.isUnclaimed) const StatusChip.unclaimed(),
-                    StatusChip.status(order.status),
+                    StatusChip.orderStatus(order),
                   ],
                 ),
               ],

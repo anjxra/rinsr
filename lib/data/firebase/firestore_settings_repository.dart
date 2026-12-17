@@ -50,7 +50,7 @@ class FirestoreSettingsRepository implements SettingsRepository {
       throw const DomainException('No active shop workspace is connected.');
     }
     final cleanName =
-        s.shopName.trim().isEmpty ? 'Rinsr Laundry' : s.shopName.trim();
+        s.shopName.trim().isEmpty ? 'My Laundry Shop' : s.shopName.trim();
     await _doc(shopId).set({
       'shopName': cleanName,
       'pricePerKg': s.pricePerKg,

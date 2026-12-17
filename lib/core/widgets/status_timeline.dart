@@ -26,11 +26,13 @@ class StatusTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     const steps = OrderStatus.values;
     return Column(
       children: [
         for (final step in steps)
           _row(
+            c,
             step,
             isLast: step == steps.last,
           ),
@@ -38,7 +40,7 @@ class StatusTimeline extends StatelessWidget {
     );
   }
 
-  Widget _row(OrderStatus step, {required bool isLast}) {
+  Widget _row(AppPalette c, OrderStatus step, {required bool isLast}) {
     final done = step.index < current.index;
     final isCurrent = step == current;
     final upcoming = step.index > current.index;
@@ -48,33 +50,33 @@ class StatusTimeline extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 30,
+            width: 26,
             child: Column(
               children: [
-                _dot(done: done, isCurrent: isCurrent),
+                _dot(c, done: done, isCurrent: isCurrent),
                 if (!isLast)
                   Expanded(
                     child: Container(
-                      width: 2.5,
-                      color: done ? AppColors.primary : AppColors.cardBorder,
+                      width: 2.2,
+                      color: done ? c.primary : c.cardBorder,
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 16, top: 3),
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 14, top: 2),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     labels[step] ?? step.label,
                     style: GoogleFonts.dmSans(
-                      fontSize: 16,
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: upcoming ? AppColors.muted : AppColors.text,
+                      color: upcoming ? c.muted : c.text,
                     ),
                   ),
                   if (hint != null)
@@ -83,9 +85,10 @@ class StatusTimeline extends StatelessWidget {
                       child: Text(
                         hint,
                         style: GoogleFonts.dmSans(
-                          fontSize: 13,
-                          fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w400,
-                          color: isCurrent ? AppColors.primary : AppColors.muted,
+                          fontSize: 12,
+                          fontWeight:
+                              isCurrent ? FontWeight.w700 : FontWeight.w400,
+                          color: isCurrent ? c.primary : c.muted,
                         ),
                       ),
                     ),
@@ -98,37 +101,37 @@ class StatusTimeline extends StatelessWidget {
     );
   }
 
-  Widget _dot({required bool done, required bool isCurrent}) {
+  Widget _dot(AppPalette c, {required bool done, required bool isCurrent}) {
     final filled = done || isCurrent;
     return Container(
-      width: 30,
-      height: 30,
+      width: 26,
+      height: 26,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: filled ? AppColors.primary : AppColors.surface,
+        color: filled ? c.primary : c.surface,
         border: Border.all(
-          color: filled ? AppColors.primary : AppColors.inputBorder,
+          color: filled ? c.primary : c.inputBorder,
           width: 2,
         ),
         boxShadow: isCurrent
             ? [
                 BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.25),
+                  color: c.primary.withValues(alpha: 0.25),
                   blurRadius: 0,
-                  spreadRadius: 4,
+                  spreadRadius: 3.5,
                 ),
               ]
             : null,
       ),
       child: done
-          ? const Icon(Icons.check, size: 17, color: Colors.white)
+          ? Icon(Icons.check, size: 15, color: c.onPrimary)
           : isCurrent
               ? Center(
                   child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: c.onPrimary,
                       shape: BoxShape.circle,
                     ),
                   ),

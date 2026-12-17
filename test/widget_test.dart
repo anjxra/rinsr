@@ -29,6 +29,7 @@ import 'package:rinsr/features/customers/customers_provider.dart';
 import 'package:rinsr/features/customers/customers_screen.dart';
 import 'package:rinsr/features/dashboard/dashboard_screen.dart';
 import 'package:rinsr/features/notifications/notification_messages_screen.dart';
+import 'package:rinsr/features/notifications/notifications_center_screen.dart';
 import 'package:rinsr/features/notifications/sms_provider.dart';
 import 'package:rinsr/features/orders/new_order_screen.dart';
 import 'package:rinsr/features/orders/order_status_screen.dart';
@@ -751,7 +752,7 @@ void main() {
 
       expect(find.byType(RinsrLogo), findsOneWidget);
       expect(find.text('rinsr'), findsOneWidget);
-      expect(find.text('Owner'), findsOneWidget);
+      expect(find.text('Orders by status'), findsOneWidget);
 
       await tester.tap(find.text('Washing').first);
       await tester.pump();
@@ -854,11 +855,13 @@ void main() {
 
       expect(find.text('Pending drop-off'), findsOneWidget);
       expect(find.text('Mark dropped off'), findsOneWidget);
-      expect(find.text('Create order'), findsOneWidget);
+      // Create order is hidden until dropped off or picked up first.
+      expect(find.text('Create order'), findsNothing);
 
       await tester.tap(find.text('Mark dropped off'));
       await tester.pumpAndSettle();
       expect(find.text('Dropped off'), findsOneWidget);
+      expect(find.text('Create order'), findsOneWidget);
 
       await bookings.attachOrder(b.docId!, '1020');
       await tester.pumpAndSettle();
@@ -870,12 +873,12 @@ void main() {
     });
 
     testWidgets(
-        'DashboardScreen shows booking alert when active bookings exist',
+        'DashboardScreen shows Notifications bell icon and opens NotificationsCenterScreen',
         (tester) async {
       GoogleFonts.config.allowRuntimeFetching = false;
       final session = SessionProvider(_FakeAuthRepo());
       await session.restore();
-      final orders = OrdersProvider(MockOrderRepository());
+      final orders = OrdersProvider(MockOrderRepository(initial: []));
       final customers = CustomersProvider(MockCustomerRepository());
       final sms =
           SmsProvider(MockSmsLogRepository(), SimulatedNotificationGateway());
@@ -905,12 +908,26 @@ void main() {
             ChangeNotifierProvider.value(value: settings),
             ChangeNotifierProvider.value(value: sms),
           ],
-          child: const MaterialApp(home: Scaffold(body: DashboardScreen())),
+          child: MaterialApp(
+            home: const Scaffold(body: DashboardScreen()),
+            routes: {
+              Routes.notificationsCenter: (_) =>
+                  const NotificationsCenterScreen(),
+            },
+          ),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('1 upcoming booking need attention'), findsOneWidget);
+      // Alert banner is NOT placed on the Dashboard body; tap bell to open Notifications screen.
+      expect(find.textContaining('Nora Reyes'), findsNothing);
+      expect(find.byTooltip('Notifications'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('1 pending booking'), findsWidgets);
       expect(find.textContaining('Nora Reyes'), findsOneWidget);
 
       orders.dispose();
@@ -1303,6 +1320,7 @@ class _FlakyGateway implements NotificationGateway {
     required String email,
     required String subject,
     required String body,
+    String? senderName,
   }) async =>
       const NotificationSendResult(success: true, provider: 'simulated');
 }

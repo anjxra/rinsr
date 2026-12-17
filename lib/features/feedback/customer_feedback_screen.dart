@@ -42,6 +42,7 @@ class _CustomerFeedbackScreenState extends State<CustomerFeedbackScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return PageScaffold(
       title: 'Customer feedback',
       children: [
@@ -72,34 +73,33 @@ class _CustomerFeedbackScreenState extends State<CustomerFeedbackScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppCard(
-                  color: AppColors.weatherBg,
-                  borderColor: AppColors.weatherBorder,
-                  padding: const EdgeInsets.all(18),
+                  color: c.weatherBg,
+                  borderColor: c.weatherBorder,
+                  padding: const EdgeInsets.all(15),
                   child: Row(
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.star_rounded,
-                              size: 36, color: AppColors.star),
+                          Icon(Icons.star_rounded, size: 28, color: c.star),
                           Text(
                             entries.isEmpty ? '–' : avg.toStringAsFixed(1),
                             style: GoogleFonts.dmSans(
-                                fontSize: 34,
+                                fontSize: 28,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.text),
+                                color: c.text),
                           ),
                         ],
                       ),
-                      const SizedBox(width: 24),
+                      const SizedBox(width: 20),
                       Expanded(
                         child: Text(
                           'Average rating from ${entries.length} '
                           'review${entries.length == 1 ? '' : 's'}. '
-                          'Only the owner can see these comments.',
+                          'Customer names are masked publicly.',
                           style: GoogleFonts.dmSans(
-                              fontSize: 14.5,
-                              color: AppColors.weatherFg,
+                              fontSize: 13,
+                              color: c.weatherFg,
                               height: 1.4),
                         ),
                       ),
@@ -130,38 +130,39 @@ class _CustomerFeedbackScreenState extends State<CustomerFeedbackScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: AppCard(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(14),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
                                 CircleAvatar(
-                                  radius: 16,
-                                  backgroundColor: AppColors.primarySoft,
+                                  radius: 15,
+                                  backgroundColor: c.primarySoft,
                                   child: Text(
                                     initials(e.customerName),
                                     style: GoogleFonts.dmSans(
-                                        fontSize: 12,
+                                        fontSize: 11.5,
                                         fontWeight: FontWeight.w800,
-                                        color: AppColors.navActive),
+                                        color: c.navActive),
                                   ),
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 9),
                                 Expanded(
                                   child: Text(e.customerName,
                                       style: GoogleFonts.dmSans(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w800)),
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: c.text)),
                                 ),
-                                StarRating(rating: e.rating, size: 20),
+                                StarRating(rating: e.rating, size: 17),
                               ],
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
                             Text(
                               e.comment.isEmpty ? 'No comment.' : e.comment,
                               style: GoogleFonts.dmSans(
-                                  fontSize: 15.5, height: 1.4),
+                                  fontSize: 13.5, height: 1.4, color: c.text),
                             ),
                             const SizedBox(height: 4),
                             Row(
@@ -170,15 +171,15 @@ class _CustomerFeedbackScreenState extends State<CustomerFeedbackScreen> {
                                   child: Text(
                                     'Order #${e.orderNo} · ${shortDate(e.createdAt)}',
                                     style: GoogleFonts.dmSans(
-                                        fontSize: 13.5, color: AppColors.muted),
+                                        fontSize: 12, color: c.muted),
                                   ),
                                 ),
                                 IconButton(
                                   tooltip: 'Delete feedback',
                                   constraints: const BoxConstraints(
-                                      minWidth: 44, minHeight: 44),
-                                  icon: const Icon(Icons.delete_outline,
-                                      size: 20, color: AppColors.muted),
+                                      minWidth: 40, minHeight: 40),
+                                  icon: Icon(Icons.delete_outline,
+                                      size: 19, color: c.muted),
                                   onPressed: () => _deleteEntry(e),
                                 ),
                               ],

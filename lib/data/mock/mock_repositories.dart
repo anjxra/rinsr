@@ -67,10 +67,11 @@ class MockOrderRepository implements OrderRepository {
 
   @override
   Future<OrderLookup?> lookup(String orderNo, String mobile) async {
-    final cleanNo = orderNo.trim().replaceAll('#', '');
+    final cleanNo = OrderLookup.normalizeOrderNo(orderNo);
     final cleanMobile = mobile.replaceAll(RegExp(r'\s'), '');
     for (final o in _items) {
-      if (o.orderNo == cleanNo && o.mobile == cleanMobile) {
+      if (OrderLookup.normalizeOrderNo(o.orderNo) == cleanNo &&
+          o.mobile == cleanMobile) {
         return OrderLookup(
           orderNo: o.orderNo,
           customerName: o.customerName,
@@ -80,6 +81,8 @@ class MockOrderRepository implements OrderRepository {
           status: o.status,
           estimatedReadyDate: o.estimatedReadyDate,
           stamps: _stampsByMobile[cleanMobile] ?? 0,
+          deliveryOption: o.deliveryOption,
+          deliveryFee: o.effectiveDeliveryFee,
         );
       }
     }

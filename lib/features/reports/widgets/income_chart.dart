@@ -13,6 +13,7 @@ class IncomeChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final maxValue =
         days.fold<double>(0, (m, e) => e.value > m ? e.value : m);
     final maxY = maxValue <= 0 ? 100.0 : maxValue * 1.2;
@@ -28,17 +29,18 @@ class IncomeChart extends StatelessWidget {
             show: true,
             drawVerticalLine: false,
             horizontalInterval: maxY / 3,
-            getDrawingHorizontalLine: (_) => const FlLine(
-              color: AppColors.cardBorder,
+            getDrawingHorizontalLine: (_) => FlLine(
+              color: c.cardBorder,
               strokeWidth: 1,
-              dashArray: [4, 4],
+              dashArray: const [4, 4],
             ),
           ),
           borderData: FlBorderData(show: false),
           barTouchData: BarTouchData(
             enabled: true,
             touchTooltipData: BarTouchTooltipData(
-              getTooltipColor: (_) => AppColors.text,
+              getTooltipColor: (_) => c.surface,
+              tooltipBorder: BorderSide(color: c.cardBorder),
               tooltipPadding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               getTooltipItem: (group, groupIndex, rod, rodIndex) {
@@ -46,7 +48,7 @@ class IncomeChart extends StatelessWidget {
                 return BarTooltipItem(
                   '${weekdayShort(entry.key)}\n${peso(entry.value)}',
                   GoogleFonts.dmSans(
-                    color: Colors.white,
+                    color: c.text,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -76,9 +78,9 @@ class IncomeChart extends StatelessWidget {
                     child: Text(
                       weekdayShort(days[idx].key),
                       style: GoogleFonts.dmSans(
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.muted,
+                        color: c.muted,
                       ),
                     ),
                   );
@@ -96,7 +98,7 @@ class IncomeChart extends StatelessWidget {
                         ? 4
                         : days[i].value,
                     width: 24,
-                    color: AppColors.primary,
+                    color: c.primary,
                     borderRadius:
                         const BorderRadius.vertical(top: Radius.circular(6)),
                   ),

@@ -63,7 +63,7 @@ class SqfliteShopPrefsStore implements ShopPrefsStore {
       shopCode: shopCode,
       shopName: map[_kShopName]?.isNotEmpty == true
           ? map[_kShopName]!
-          : 'Rinsr Laundry',
+          : 'My Laundry Shop',
       ownerUid: map[_kOwnerUid] ?? '',
     );
   }
@@ -113,7 +113,7 @@ class ShopScope extends ChangeNotifier {
   ShopProfile? get activeShop => _activeShop;
   String get activeShopId => _activeShop?.shopId ?? '';
   String get activeShopCode => _activeShop?.shopCode ?? '';
-  String get activeShopName => _activeShop?.shopName ?? 'Rinsr Laundry';
+  String get activeShopName => _activeShop?.shopName ?? 'My Laundry Shop';
   bool get hasShop => _activeShop?.isValid ?? false;
 
   static String normalizeCode(String raw) =>
@@ -144,7 +144,7 @@ class ShopScope extends ChangeNotifier {
     final normalized = profile.copyWith(
       shopCode: normalizeCode(profile.shopCode),
       shopName: profile.shopName.trim().isEmpty
-          ? 'Rinsr Laundry'
+          ? 'My Laundry Shop'
           : profile.shopName.trim(),
     );
     if (_activeShop == normalized) return;
@@ -158,7 +158,7 @@ class ShopScope extends ChangeNotifier {
   Future<void> updateActiveShopName(String shopName) async {
     final current = _activeShop;
     if (current == null) return;
-    final clean = shopName.trim().isEmpty ? 'Rinsr Laundry' : shopName.trim();
+    final clean = shopName.trim().isEmpty ? 'My Laundry Shop' : shopName.trim();
     if (current.shopName == clean) return;
     await setActiveShop(current.copyWith(shopName: clean));
   }

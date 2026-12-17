@@ -507,7 +507,7 @@ class FirebaseAuthRepository
     return ShopProfile(
       shopId: shopId,
       shopCode: (d['shopCode'] as String?) ?? code,
-      shopName: (d['shopName'] as String?) ?? 'Rinsr Laundry',
+      shopName: (d['shopName'] as String?) ?? 'My Laundry Shop',
       ownerUid: (d['ownerUid'] as String?) ?? '',
     );
   }
@@ -518,7 +518,8 @@ class FirebaseAuthRepository
     required String shopCode,
     required String shopName,
   }) async {
-    final cleanName = shopName.trim().isEmpty ? 'Rinsr Laundry' : shopName.trim();
+    final cleanName =
+        shopName.trim().isEmpty ? 'My Laundry Shop' : shopName.trim();
     final cleanCode = ShopScope.normalizeCode(shopCode);
     final batch = _db.batch();
     batch.set(
@@ -662,7 +663,7 @@ class FirebaseAuthRepository
         }
       } catch (_) {}
 
-      final resolvedName = shopName.isEmpty ? 'Rinsr Laundry' : shopName;
+      final resolvedName = shopName.isEmpty ? 'My Laundry Shop' : shopName;
       await shopScope.setActiveShop(
         ShopProfile(
           shopId: shopId,
@@ -762,7 +763,7 @@ class FirebaseAuthRepository
     final role = _parseRole(invite['role']) ?? UserRole.staff;
     final shopId = (invite['shopId'] as String?) ?? '';
     final shopCode = (invite['shopCode'] as String?) ?? '';
-    final shopName = (invite['shopName'] as String?) ?? 'Rinsr Laundry';
+    final shopName = (invite['shopName'] as String?) ?? 'My Laundry Shop';
     final cleanEmail = _normEmail(user.email ?? (invite['email'] as String?) ?? '');
     final name = _fallbackName(
       (invite['name'] as String?) ?? '',
@@ -845,7 +846,7 @@ class FirebaseAuthRepository
     final firstName = resolvedOwnerName.split(RegExp(r'\s+')).first;
     var resolvedShopName = shopName.trim().isNotEmpty
         ? shopName.trim()
-        : (firstName.isNotEmpty ? '$firstName’s Laundry' : 'Rinsr Laundry');
+        : (firstName.isNotEmpty ? '$firstName’s Laundry' : 'My Laundry Shop');
 
     // Reuse existing shop metadata if this owner is recovering/upgrading.
     String shopCode = '';

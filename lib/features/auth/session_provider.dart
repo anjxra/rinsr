@@ -28,7 +28,7 @@ class SessionProvider extends ChangeNotifier {
   UserRole? get role => _user?.role;
   bool get isRestoring => _restoring;
   bool get isSignedIn => _user != null;
-  bool get isOwner => _user?.role == UserRole.owner;
+  bool get isOwner => _user != null;
   bool get hasAnyUser => _hasAnyUser;
 
   /// Called once at start-up to resume a previous sign-in.

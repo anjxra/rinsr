@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
+import 'core/theme/theme_provider.dart';
 import 'data/auth/google_auth_service.dart';
 import 'data/firebase/firebase_auth_repository.dart';
 import 'data/firebase/firestore_booking_repository.dart';
@@ -24,7 +25,6 @@ import 'features/notifications/sms_provider.dart';
 import 'features/orders/orders_provider.dart';
 import 'features/settings/settings_provider.dart';
 import 'features/shop/shop_provider.dart';
-import 'features/users/users_provider.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -41,10 +41,11 @@ Future<void> main() async {
     cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
   );
 
-  // Lightweight local prefs storage for remembering the device's active Shop Code.
+  // Lightweight local prefs storage for remembering the device's active Shop Code & theme.
   final localDb = await LocalDatabase.open();
   final shopScope = ShopScope(store: SqfliteShopPrefsStore(localDb));
-  await shopScope.restore();
+  final theme = ThemeProvider(store: SqfliteThemePrefsStore(localDb));
+  await Future.wait([shopScope.restore(), theme.restore()]);
 
   final authRepo = FirebaseAuthRepository(
     shopScope: shopScope,
@@ -56,7 +57,6 @@ Future<void> main() async {
 
   final shop = ShopProvider(shopScope, authRepo);
   final session = SessionProvider(authRepo);
-  final users = UsersProvider(authRepo);
   final orders = OrdersProvider(FirestoreOrderRepository(shopScope));
   final customers = CustomersProvider(FirestoreCustomerRepository(shopScope));
   final bookings = BookingsProvider(FirestoreBookingRepository(shopScope));
@@ -68,6 +68,15 @@ Future<void> main() async {
   final sms = SmsProvider(
     FirestoreSmsLogRepository(shopScope),
     AndroidSmsNotificationGateway(),
+    shopNameResolver: () {
+      final fromSettings = settings.settings.shopName.trim();
+      if (fromSettings.isNotEmpty && fromSettings != 'My Laundry Shop') {
+        return fromSettings;
+      }
+      final fromScope = shopScope.activeShopName.trim();
+      if (fromScope.isNotEmpty) return fromScope;
+      return fromSettings.isNotEmpty ? fromSettings : 'Our Laundry Shop';
+    },
   );
 
   String? lastBoundUid;
@@ -87,21 +96,11 @@ Future<void> main() async {
         customers.restartWatching();
         bookings.restartWatching();
         sms.restartWatching();
-        if (session.isOwner) {
-          users.restartWatching();
-        } else {
-          users.stopWatching();
-        }
       } else {
         orders.startWatching();
         customers.startWatching();
         bookings.startWatching();
         sms.startWatching();
-        if (session.isOwner) {
-          users.startWatching();
-        } else {
-          users.stopWatching();
-        }
       }
     } else {
       lastBoundUid = null;
@@ -110,7 +109,6 @@ Future<void> main() async {
       customers.stopWatching();
       bookings.stopWatching();
       sms.stopWatching();
-      users.stopWatching();
     }
   }
 
@@ -123,9 +121,9 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: theme),
         ChangeNotifierProvider.value(value: shop),
         ChangeNotifierProvider.value(value: session),
-        ChangeNotifierProvider.value(value: users),
         ChangeNotifierProvider.value(value: orders),
         ChangeNotifierProvider.value(value: customers),
         ChangeNotifierProvider.value(value: bookings),

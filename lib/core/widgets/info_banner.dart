@@ -26,43 +26,28 @@ class InfoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final (bg, border, fg) = switch (kind) {
-      BannerKind.weather => (
-          AppColors.weatherBg,
-          AppColors.weatherBorder,
-          AppColors.weatherFg
-        ),
-      BannerKind.error => (
-          AppColors.errorBg,
-          AppColors.errorBorder,
-          AppColors.errorFg
-        ),
-      BannerKind.success => (
-          AppColors.successBg,
-          AppColors.successBorder,
-          AppColors.successFg
-        ),
-      BannerKind.info => (
-          AppColors.infoBg,
-          AppColors.infoBorder,
-          AppColors.text
-        ),
+      BannerKind.weather => (c.weatherBg, c.weatherBorder, c.weatherFg),
+      BannerKind.error => (c.errorBg, c.errorBorder, c.errorFg),
+      BannerKind.success => (c.successBg, c.successBorder, c.successFg),
+      BannerKind.info => (c.infoBg, c.infoBorder, c.text),
     };
-    final base = GoogleFonts.dmSans(fontSize: 15, color: fg, height: 1.35);
+    final base = GoogleFonts.dmSans(fontSize: 13, color: fg, height: 1.35);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: bg,
         border: Border.all(color: border),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 24, color: fg),
-            const SizedBox(width: 14),
+            Icon(icon, size: 20, color: fg),
+            const SizedBox(width: 10),
           ],
           Expanded(
             child: Column(
@@ -71,7 +56,7 @@ class InfoBanner extends StatelessWidget {
                 if (title != null)
                   Text(title!,
                       style: base.copyWith(
-                          fontWeight: FontWeight.w800, fontSize: 16)),
+                          fontWeight: FontWeight.w800, fontSize: 13.5)),
                 if (spans != null)
                   Text.rich(TextSpan(style: base, children: spans))
                 else if (text != null)

@@ -10,13 +10,13 @@ import '../theme/app_colors.dart';
 class RinsrLogo extends StatelessWidget {
   const RinsrLogo({
     super.key,
-    this.markSize = 68,
+    this.markSize = 54,
     this.inline = false,
     this.showWordmark = true,
   });
 
   const RinsrLogo.compact({super.key})
-      : markSize = 34,
+      : markSize = 28,
         inline = true,
         showWordmark = true;
 
@@ -26,6 +26,7 @@ class RinsrLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final mark = RinsrMark(size: markSize);
     if (!showWordmark) return mark;
 
@@ -35,7 +36,7 @@ class RinsrLogo extends StatelessWidget {
         fontSize: inline ? markSize * 0.66 : markSize * 0.44,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.6,
-        color: AppColors.text,
+        color: c.text,
         height: 1,
       ),
     );
@@ -55,7 +56,7 @@ class RinsrLogo extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         mark,
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         wordmark,
       ],
     );

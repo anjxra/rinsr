@@ -68,6 +68,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final customersProvider = context.read<CustomersProvider>();
     final stampsNeeded =
         context.watch<SettingsProvider>().settings.stampsForDiscount;
@@ -133,15 +134,15 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               title: customer.name,
               trailing: IconButton(
                 tooltip: 'Edit customer',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 style: IconButton.styleFrom(
-                  backgroundColor: AppColors.surface,
-                  side: const BorderSide(color: AppColors.cardBorder),
+                  backgroundColor: c.surface,
+                  side: BorderSide(color: c.cardBorder),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                 ),
-                icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
+                icon: Icon(Icons.edit_outlined, size: 19, color: c.primary),
                 onPressed: () => _editCustomer(customer),
               ),
               bottom: PrimaryButton(
@@ -158,18 +159,18 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                       Row(
                         children: [
                           CircleAvatar(
-                            radius: 26,
-                            backgroundColor: AppColors.primarySoft,
+                            radius: 22,
+                            backgroundColor: c.primarySoft,
                             child: Text(
                               initials(customer.name),
                               style: GoogleFonts.dmSans(
-                                fontSize: 18,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.navActive,
+                                color: c.navActive,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,17 +181,18 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                       child: Text(
                                         customer.name,
                                         style: GoogleFonts.dmSans(
-                                          fontSize: 19,
+                                          fontSize: 16.5,
                                           fontWeight: FontWeight.w800,
+                                          color: c.text,
                                         ),
                                       ),
                                     ),
                                     if (customer.archived) ...[
                                       const SizedBox(width: 8),
-                                      const StatusChip(
+                                      StatusChip(
                                         label: 'Archived',
-                                        background: AppColors.receivedBg,
-                                        foreground: AppColors.receivedFg,
+                                        background: c.receivedBg,
+                                        foreground: c.receivedFg,
                                       ),
                                     ],
                                   ],
@@ -199,8 +201,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                 Text(
                                   customer.mobile,
                                   style: GoogleFonts.dmSans(
-                                    fontSize: 14,
-                                    color: AppColors.muted,
+                                    fontSize: 13,
+                                    color: c.muted,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -209,8 +211,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                       ? 'No email on file'
                                       : customer.email,
                                   style: GoogleFonts.dmSans(
-                                    fontSize: 13.5,
-                                    color: AppColors.muted,
+                                    fontSize: 12.5,
+                                    color: c.muted,
                                   ),
                                 ),
                               ],
@@ -243,9 +245,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                           Text(
                             'Loyalty progress',
                             style: GoogleFonts.dmSans(
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.muted,
+                              color: c.muted,
                             ),
                           ),
                           Text(
@@ -253,11 +255,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                 ? 'Discount ready! (${customer.stamps}/$stampsNeeded)'
                                 : '${customer.stamps} of $stampsNeeded stamps',
                             style: GoogleFonts.dmSans(
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: discountReady
-                                  ? AppColors.readyFg
-                                  : AppColors.navActive,
+                              color: discountReady ? c.readyFg : c.navActive,
                             ),
                           ),
                         ],
@@ -268,10 +268,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                         child: LinearProgressIndicator(
                           value: ratio,
                           minHeight: 8,
-                          backgroundColor: AppColors.primarySoft,
-                          color: discountReady
-                              ? AppColors.readyFg
-                              : AppColors.primary,
+                          backgroundColor: c.primarySoft,
+                          color: discountReady ? c.readyFg : c.primary,
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -326,10 +324,11 @@ class _StatPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.primarySoft,
+        color: c.primarySoft,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -337,15 +336,15 @@ class _StatPill extends StatelessWidget {
         children: [
           Text(
             label,
-            style: GoogleFonts.dmSans(fontSize: 12, color: AppColors.muted),
+            style: GoogleFonts.dmSans(fontSize: 11.5, color: c.muted),
           ),
           const SizedBox(height: 2),
           Text(
             value,
             style: GoogleFonts.dmSans(
-              fontSize: 17,
+              fontSize: 15.5,
               fontWeight: FontWeight.w800,
-              color: AppColors.text,
+              color: c.text,
             ),
           ),
         ],

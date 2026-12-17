@@ -430,6 +430,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Owner'), findsOneWidget);
+      expect(find.text('Customer'), findsOneWidget);
+
+      // Switch to Customer tab to access customer actions & masked reviews without scrolling.
+      await tester.tap(find.text('Customer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Check my order'), findsOneWidget);
+      expect(find.text('Book a drop-off or pickup'), findsOneWidget);
       expect(find.text('Customer reviews'), findsOneWidget);
       expect(find.text('M**** S*****'), findsOneWidget);
       expect(find.text('Maria Santos'), findsNothing);

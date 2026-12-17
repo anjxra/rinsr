@@ -123,9 +123,16 @@ class _BookScreenState extends State<BookScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final limit = context.watch<SettingsProvider>().settings.bookingsPerSlot;
     final today = dateOnly(DateTime.now());
     final days = [for (var i = 0; i < 5; i++) today.add(Duration(days: i))];
+    ShopProvider? shop;
+    try {
+      shop = context.watch<ShopProvider>();
+    } on ProviderNotFoundException {
+      shop = null;
+    }
 
     return PageScaffold(
       title: 'Book a service',
@@ -134,14 +141,33 @@ class _BookScreenState extends State<BookScreen> {
         onPressed: _saving ? null : _confirm,
       ),
       children: [
-        const ShopConnectCard(compact: true),
-        const SizedBox(height: 14),
+        if (shop != null && shop.hasShop) ...[
+          Row(
+            children: [
+              Icon(Icons.storefront_outlined, size: 15, color: c.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  shop.activeShopName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: c.navActive,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Service type', style: fieldLabelStyle()),
+              Text('Service type', style: fieldLabelStyle(context)),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -153,12 +179,12 @@ class _BookScreenState extends State<BookScreen> {
                         onTap: () => setState(() => _type = t),
                       ),
                     ),
-                    if (t != BookingType.values.last) const SizedBox(width: 12),
+                    if (t != BookingType.values.last) const SizedBox(width: 10),
                   ],
                 ],
               ),
-              const SizedBox(height: 18),
-              Text('Date', style: fieldLabelStyle()),
+              const SizedBox(height: 16),
+              Text('Date', style: fieldLabelStyle(context)),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -168,21 +194,22 @@ class _BookScreenState extends State<BookScreen> {
                         caption: weekdayShort(d),
                         label: '${d.day}',
                         selected: sameDay(d, _date),
-                        radius: 14,
-                        height: 64,
-                        fontSize: 20,
+                        radius: 12,
+                        height: 54,
+                        fontSize: 16,
+                        horizontalPadding: 6,
                         onTap: () => setState(() {
                           _date = d;
                           _slot = null;
                         }),
                       ),
                     ),
-                    if (d != days.last) const SizedBox(width: 8),
+                    if (d != days.last) const SizedBox(width: 6),
                   ],
                 ],
               ),
-              const SizedBox(height: 18),
-              Text('Time slot', style: fieldLabelStyle()),
+              const SizedBox(height: 16),
+              Text('Time slot', style: fieldLabelStyle(context)),
               const SizedBox(height: 8),
               StreamBuilder<Map<String, int>>(
                 stream: _countsStream,
@@ -190,10 +217,10 @@ class _BookScreenState extends State<BookScreen> {
                   final counts = snapshot.data ?? const <String, int>{};
                   return LayoutBuilder(
                     builder: (context, constraints) {
-                      final width = (constraints.maxWidth - 16) / 3;
+                      final width = (constraints.maxWidth - 10) / 2;
                       return Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: 10,
+                        runSpacing: 10,
                         children: [
                           for (final slot in kTimeSlots)
                             SizedBox(
@@ -218,10 +245,9 @@ class _BookScreenState extends State<BookScreen> {
               const SizedBox(height: 8),
               Text(
                 'Slots that are full or already past their start time cannot be booked.',
-                style:
-                    GoogleFonts.dmSans(fontSize: 13.5, color: AppColors.muted),
+                style: GoogleFonts.dmSans(fontSize: 12, color: c.muted),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               AppTextField(
                 controller: _name,
                 label: 'Your name',
@@ -267,13 +293,14 @@ class _BookScreenState extends State<BookScreen> {
     final past = BookingsProvider.isSlotPast(_date, slot);
     final disabled = full || past;
     return SelectableChip(
-      label: past ? 'Past' : (full ? 'Full' : slot),
+      caption: past ? 'Past' : (full ? 'Full' : null),
+      label: slot,
       selected: _slot == slot && !disabled,
       enabled: !disabled,
-      radius: 14,
-      height: 48,
-      fontSize: 13.5,
-      horizontalPadding: 8,
+      radius: 12,
+      height: 46,
+      fontSize: 13,
+      horizontalPadding: 10,
       singleLine: true,
       onTap: () => setState(() {
         _slot = slot;
@@ -296,28 +323,29 @@ class _ServiceTypeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? AppColors.onPrimary : AppColors.text;
+    final c = AppColors.of(context);
+    final fg = selected ? c.onPrimary : c.text;
     final icon = type == BookingType.dropOff
         ? Icons.storefront_outlined
         : Icons.local_shipping_outlined;
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
       side: BorderSide(
-        color: selected ? AppColors.primary : AppColors.inputBorder,
+        color: selected ? c.primary : c.inputBorder,
       ),
     );
     return Material(
-      color: selected ? AppColors.primary : AppColors.surface,
+      color: selected ? c.primary : c.surface,
       shape: shape,
       child: InkWell(
         customBorder: shape,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 19, color: fg),
+              Icon(icon, size: 17, color: fg),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -325,7 +353,7 @@ class _ServiceTypeTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.dmSans(
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: fg,
                   ),

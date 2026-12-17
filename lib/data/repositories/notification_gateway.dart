@@ -31,6 +31,7 @@ abstract class NotificationGateway {
     required String email,
     required String subject,
     required String body,
+    String? senderName,
   });
 }
 
@@ -59,6 +60,7 @@ class SimulatedNotificationGateway implements NotificationGateway {
     required String email,
     required String subject,
     required String body,
+    String? senderName,
   }) async {
     final trimmed = email.trim();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(trimmed)) {
@@ -78,7 +80,8 @@ class SimulatedNotificationGateway implements NotificationGateway {
 /// 1) **Brevo** (recommended, free 300/day to any recipient):
 ///    `--dart-define=BREVO_API_KEY=...`
 ///    `--dart-define=BREVO_SENDER_EMAIL=you@gmail.com`
-///    `--dart-define=BREVO_SENDER_NAME="Rinsr Laundry"` (optional)
+///    `--dart-define=BREVO_SENDER_NAME="My Laundry Shop"` (optional fallback;
+///    overridden at runtime by the owner's configured Shop Name)
 ///
 /// 2) **EmailJS** (free 200/month via connected Gmail):
 ///    `--dart-define=EMAILJS_SERVICE_ID=...`
@@ -106,7 +109,7 @@ class LiveEmailSender {
         _brevoSenderName = (brevoSenderName ??
                 const String.fromEnvironment(
                   'BREVO_SENDER_NAME',
-                  defaultValue: 'Rinsr Laundry',
+                  defaultValue: 'My Laundry Shop',
                 ))
             .trim(),
         _emailJsServiceId = (emailJsServiceId ??
@@ -147,6 +150,7 @@ class LiveEmailSender {
     required String email,
     required String subject,
     required String body,
+    String? senderName,
   }) async {
     final trimmed = email.trim();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(trimmed)) {
@@ -156,23 +160,42 @@ class LiveEmailSender {
         error: 'Enter a valid email address.',
       );
     }
+    final resolvedShop = (senderName != null && senderName.trim().isNotEmpty)
+        ? senderName.trim()
+        : (_brevoSenderName.isNotEmpty ? _brevoSenderName : 'My Laundry Shop');
 
     if (hasBrevo) {
-      return _sendViaBrevo(toEmail: trimmed, subject: subject, body: body);
+      return _sendViaBrevo(
+        toEmail: trimmed,
+        subject: subject,
+        body: body,
+        shopName: resolvedShop,
+      );
     }
     if (hasEmailJs) {
-      return _sendViaEmailJs(toEmail: trimmed, subject: subject, body: body);
+      return _sendViaEmailJs(
+        toEmail: trimmed,
+        subject: subject,
+        body: body,
+        shopName: resolvedShop,
+      );
     }
-    return _fallback.sendEmail(email: trimmed, subject: subject, body: body);
+    return _fallback.sendEmail(
+      email: trimmed,
+      subject: subject,
+      body: body,
+      senderName: resolvedShop,
+    );
   }
 
   Future<NotificationSendResult> _sendViaBrevo({
     required String toEmail,
     required String subject,
     required String body,
+    required String shopName,
   }) async {
     try {
-      final htmlBody = _buildHtmlReceipt(subject, body);
+      final htmlBody = _buildHtmlReceipt(subject, body, shopName: shopName);
       final response = await _client
           .post(
             Uri.https('api.brevo.com', '/v3/smtp/email'),
@@ -183,9 +206,7 @@ class LiveEmailSender {
             },
             body: jsonEncode({
               'sender': {
-                'name': _brevoSenderName.isEmpty
-                    ? 'Rinsr Laundry'
-                    : _brevoSenderName,
+                'name': shopName,
                 'email': _brevoSenderEmail,
               },
               'to': [
@@ -227,6 +248,7 @@ class LiveEmailSender {
     required String toEmail,
     required String subject,
     required String body,
+    required String shopName,
   }) async {
     try {
       final payload = <String, dynamic>{
@@ -237,6 +259,7 @@ class LiveEmailSender {
         'template_params': {
           'to_email': toEmail,
           'email': toEmail,
+          'shop_name': shopName,
           'subject': subject,
           'message': body,
         },
@@ -293,7 +316,12 @@ class LiveEmailSender {
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;');
 
-  static String _buildHtmlReceipt(String subject, String body) {
+  static String _buildHtmlReceipt(
+    String subject,
+    String body, {
+    required String shopName,
+  }) {
+    final escapedShop = _escapeHtml(shopName);
     final escapedTitle = _escapeHtml(subject);
     final lines = body
         .split('\n')
@@ -304,13 +332,13 @@ class LiveEmailSender {
 <html>
   <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:#F1F7F7; padding:24px; color:#10242B;">
     <div style="max-width:520px; margin:0 auto; background:#FFFFFF; border:1px solid #D3E2E4; border-radius:16px; padding:24px;">
-      <div style="font-size:22px; font-weight:800; color:#0E7490; margin-bottom:6px;">rinsr</div>
-      <div style="font-size:16px; font-weight:700; margin-bottom:14px;">$escapedTitle</div>
-      <div style="font-size:14.5px; line-height:1.6; color:#10242B; border-top:1px dashed #D3E2E4; padding-top:14px;">
+      <div style="font-size:20px; font-weight:800; color:#0E7490; margin-bottom:6px;">$escapedShop</div>
+      <div style="font-size:15px; font-weight:700; margin-bottom:14px;">$escapedTitle</div>
+      <div style="font-size:14px; line-height:1.6; color:#10242B; border-top:1px dashed #D3E2E4; padding-top:14px;">
         $lines
       </div>
       <div style="font-size:12px; color:#44606A; margin-top:18px; border-top:1px solid #EEF4F5; padding-top:12px;">
-        Thank you for choosing Rinsr Laundry!
+        Thank you for choosing $escapedShop!
       </div>
     </div>
   </body>
@@ -389,6 +417,12 @@ class AndroidSmsNotificationGateway implements NotificationGateway {
     required String email,
     required String subject,
     required String body,
+    String? senderName,
   }) =>
-      _emailSender.send(email: email, subject: subject, body: body);
+      _emailSender.send(
+        email: email,
+        subject: subject,
+        body: body,
+        senderName: senderName,
+      );
 }

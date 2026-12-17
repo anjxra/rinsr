@@ -11,14 +11,15 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Text(
         text,
         style: GoogleFonts.dmSans(
-          fontSize: muted ? 14 : 16,
+          fontSize: muted ? 12.5 : 14.5,
           fontWeight: FontWeight.w800,
-          color: muted ? AppColors.muted : AppColors.text,
+          color: muted ? c.muted : c.text,
         ),
       ),
     );

@@ -90,7 +90,8 @@ class _NotificationMessagesScreenState
                     ),
                   )
                 : PrimaryButton(
-                    label: 'Mark as ${next.label}',
+                    label:
+                        'Mark as ${next == OrderStatus.pickedUp ? order.completionLabel : next.label}',
                     onPressed: () => advanceOrder(context, order),
                   );
 
@@ -102,9 +103,9 @@ class _NotificationMessagesScreenState
               children: [
                 Text('Status changed to',
                     style: GoogleFonts.dmSans(
-                        fontSize: 16, color: AppColors.muted)),
+                        fontSize: 14, color: AppColors.of(context).muted)),
                 const SizedBox(width: 10),
-                StatusChip.status(order.status),
+                StatusChip.orderStatus(order),
               ],
             ),
             const SizedBox(height: 16),

@@ -12,10 +12,20 @@ import '../../models/sms_log.dart';
 /// Manages automatic SMS (via Android SIM) and receipt email logs
 /// persisted in Firestore's `sms_logs` collection.
 class SmsProvider extends ChangeNotifier {
-  SmsProvider(this._repo, this._gateway);
+  SmsProvider(
+    this._repo,
+    this._gateway, {
+    this.shopNameResolver,
+  });
 
   final SmsLogRepository _repo;
   final NotificationGateway _gateway;
+  final String Function()? shopNameResolver;
+
+  String get _shopName {
+    final resolved = shopNameResolver?.call().trim() ?? '';
+    return resolved.isEmpty ? 'Our Laundry Shop' : resolved;
+  }
 
   StreamSubscription<List<SmsLog>>? _sub;
   List<SmsLog> _logs = [];
@@ -37,7 +47,9 @@ class SmsProvider extends ChangeNotifier {
       .replaceAll('₱', 'PHP ')
       .replaceAll('–', '-')
       .replaceAll('—', '-')
-      .replaceAll('·', '-');
+      .replaceAll('·', '-')
+      .replaceAll('’', "'")
+      .replaceAll('‘', "'");
 
   void startWatching() {
     if (_sub != null) return;
@@ -89,8 +101,9 @@ class SmsProvider extends ChangeNotifier {
   }
 
   Future<SmsLog> sendOrderCreatedSms(Order order) async {
+    final shop = _shopName;
     final message = _asciiSms(
-      'Rinsr: Hi ${order.customerName}, Order #${order.orderNo} (${kgText(order.weightKg)}kg ${order.service.label}, ${peso(order.total)}) received. Est. ready: ${longDate(order.estimatedReadyDate)}.',
+      '$shop: Hi ${order.customerName}, Order #${order.orderNo} (${kgText(order.weightKg)}kg ${order.service.label}, ${peso(order.total)}) received. Est. ready: ${longDate(order.estimatedReadyDate)}.',
     );
     final result = await _gateway.sendSms(
       mobile: order.mobile,
@@ -112,8 +125,13 @@ class SmsProvider extends ChangeNotifier {
   }
 
   Future<SmsLog> sendReadySms(Order order, {SmsLog? retryLog}) async {
-    final message =
-        'Rinsr: Your laundry (Order #${order.orderNo}) is ready for pickup.';
+    final shop = _shopName;
+    final readyText = order.deliveryOption.isDelivery
+        ? 'is ready for delivery.'
+        : 'is ready for pickup or delivery.';
+    final message = _asciiSms(
+      '$shop: Your laundry (Order #${order.orderNo}) $readyText',
+    );
     final result = await _gateway.sendSms(
       mobile: order.mobile,
       message: message,
@@ -133,8 +151,13 @@ class SmsProvider extends ChangeNotifier {
   }
 
   Future<SmsLog> sendPickedUpSms(Order order) async {
-    final message =
-        'Rinsr: Order #${order.orderNo} has been picked up. Thank you for choosing Rinsr!';
+    final shop = _shopName;
+    final doneVerb = order.deliveryOption.isDelivery
+        ? 'has been delivered'
+        : 'has been picked up';
+    final message = _asciiSms(
+      '$shop: Order #${order.orderNo} $doneVerb. Thank you for choosing $shop!',
+    );
     final result = await _gateway.sendSms(
       mobile: order.mobile,
       message: message,
@@ -161,8 +184,9 @@ class SmsProvider extends ChangeNotifier {
     _sendingBookingSms = true;
     notifyListeners();
 
+    final shop = _shopName;
     final message = _asciiSms(
-      'Rinsr: Hi ${booking.name}, your ${booking.type.shortLabel.toLowerCase()} booking for ${longDate(booking.date)} (${booking.slot}) is confirmed.',
+      '$shop: Hi ${booking.name}, your ${booking.type.shortLabel.toLowerCase()} booking for ${longDate(booking.date)} (${booking.slot}) is confirmed.',
     );
     final result = await _gateway.sendSms(
       mobile: booking.mobile,
@@ -248,8 +272,10 @@ class SmsProvider extends ChangeNotifier {
             await _repo.hasUnclaimedLog(order.orderNo);
         if (alreadyLogged) continue;
 
-        final message =
-            'Rinsr: Reminder - Order #${order.orderNo} has been ready for pickup for over 3 days.';
+        final shop = _shopName;
+        final message = _asciiSms(
+          '$shop: Reminder - Order #${order.orderNo} has been ready for pickup for over 3 days.',
+        );
         final result = await _gateway.sendSms(
           mobile: order.mobile,
           message: message,
@@ -278,24 +304,31 @@ class SmsProvider extends ChangeNotifier {
   }
 
   Future<SmsLog> sendEmailReceipt(Order order) async {
+    final shop = _shopName;
     final email = order.email.trim();
     final rushAmount = order.rush ? order.rushFee : 0.0;
+    final deliveryLine = order.deliveryOption.isDelivery
+        ? 'Fulfillment: Delivery (${peso(order.effectiveDeliveryFee)})\n'
+            '${order.deliveryAddress.trim().isNotEmpty ? 'Delivery address: ${order.deliveryAddress.trim()}\n' : ''}'
+        : 'Fulfillment: Pickup (Free)\n';
     final message = _asciiSms(
       'Hi ${order.customerName},\n'
-      'Here is your official digital receipt for Order #${order.orderNo}.\n\n'
+      'Here is your official digital receipt from $shop for Order #${order.orderNo}.\n\n'
       'Service: ${order.service.label}\n'
       'Weight: ${kgText(order.weightKg)} kg\n'
       'Price per kilo: ${peso(order.pricePerKg)}\n'
       'Rush fee: ${peso(rushAmount)}\n'
+      '$deliveryLine'
       'Total: ${peso(order.total)}\n'
       'Payment: ${order.paymentStatus.label}\n'
       'Estimated ready: ${longDate(order.estimatedReadyDate)}\n\n'
-      'Thank you for choosing Rinsr!',
+      'Thank you for choosing $shop!',
     );
     final result = await _gateway.sendEmail(
       email: email,
-      subject: 'Rinsr Receipt - Order #${order.orderNo}',
+      subject: '$shop Receipt - Order #${order.orderNo}',
       body: message,
+      senderName: shop,
     );
     return _persist(
       SmsLog(

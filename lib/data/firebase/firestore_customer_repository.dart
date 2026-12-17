@@ -216,21 +216,37 @@ class FirestoreCustomerRepository implements CustomerRepository {
       });
     }
 
-    // 3) Cascade to orderLookup (rekeying `{orderNo}_{mobile}` if mobile changed).
+    // 3) Cascade to shop orderLookup AND globalOrderLookup
+    //    (rekeying `{orderNo}_{mobile}` if mobile changed).
+    final globalLookup = _db.collection('globalOrderLookup');
     for (final doc in lookupsSnap.docs) {
       final data = Map<String, dynamic>.from(doc.data());
       final orderNo = (data['orderNo'] as String?) ?? '';
+      data['shopId'] = (data['shopId'] as String?) ?? shopId;
+      data['shopCode'] = (data['shopCode'] as String?) ?? _shopScope.activeShopCode;
+      data['shopName'] = (data['shopName'] as String?) ?? _shopScope.activeShopName;
       if (oldMobile == newMobile || orderNo.isEmpty) {
         batch.update(doc.reference, {
           'customerName': cleanName,
           'mobile': newMobile,
         });
+        batch.set(
+          globalLookup.doc(doc.id),
+          {
+            ...data,
+            'customerName': cleanName,
+            'mobile': newMobile,
+          },
+          SetOptions(merge: true),
+        );
       } else {
         data['customerName'] = cleanName;
         data['mobile'] = newMobile;
         final newLookupId = OrderLookup.key(orderNo, newMobile);
         batch.set(shopRef.collection('orderLookup').doc(newLookupId), data);
         batch.delete(doc.reference);
+        batch.set(globalLookup.doc(newLookupId), data);
+        batch.delete(globalLookup.doc(doc.id));
       }
     }
 

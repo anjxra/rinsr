@@ -52,6 +52,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -64,36 +65,34 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 showBack: false,
                 subtitle: 'Sorted by promised date',
                 trailing: SizedBox(
-                  height: 44,
+                  height: 38,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      minimumSize: const Size(40, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(11)),
                     ),
                     onPressed: () =>
                         Navigator.pushNamed(context, Routes.newOrder),
-                    icon: const Icon(Icons.add, size: 18),
+                    icon: const Icon(Icons.add, size: 17),
                     label: const Text('New order'),
                   ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
                 child: TextField(
                   controller: _search,
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
                     hintText: 'Search by name or order number',
-                    prefixIcon:
-                        const Icon(Icons.search, color: AppColors.muted),
+                    prefixIcon: Icon(Icons.search, color: c.muted),
                     suffixIcon: _query.isEmpty
                         ? null
                         : IconButton(
                             tooltip: 'Clear search',
-                            icon:
-                                const Icon(Icons.close, color: AppColors.muted),
+                            icon: Icon(Icons.close, color: c.muted),
                             onPressed: () {
                               _search.clear();
                               setState(() => _query = '');
@@ -119,10 +118,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: SizedBox(
-                      height: 44,
+                      height: 38,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
                         children: [
                           SelectableChip(
                             label: 'All (${allOrders.length})',

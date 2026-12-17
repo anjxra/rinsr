@@ -17,6 +17,7 @@ import '../../core/widgets/info_banner.dart';
 import '../../core/widgets/page_scaffold.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/section_title.dart';
+import '../../core/widgets/selectable_chip.dart';
 import '../../core/widgets/status_chip.dart';
 import '../../core/widgets/status_timeline.dart';
 import '../../models/enums.dart';
@@ -30,11 +31,18 @@ import 'widgets/orders_stream_builder.dart';
 class OrderStatusScreen extends StatelessWidget {
   const OrderStatusScreen({super.key});
 
+  Future<void> _copyOrderNo(BuildContext context, String orderNo) async {
+    await Clipboard.setData(ClipboardData(text: orderNo));
+    if (context.mounted) {
+      showMessage(context, 'Order #$orderNo copied to clipboard.');
+    }
+  }
+
   Future<void> _editOrder(BuildContext context, Order order) async {
     final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.of(context).background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -82,14 +90,18 @@ class OrderStatusScreen extends StatelessWidget {
         ),
       );
     }
+    final nextLabel = next == OrderStatus.pickedUp
+        ? order.completionLabel
+        : next.label;
     return PrimaryButton(
-      label: 'Mark as ${next.label}',
+      label: 'Mark as $nextLabel',
       onPressed: () => advanceOrder(context, order),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final orderNo = ModalRoute.of(context)!.settings.arguments as String;
     return OrdersStreamBuilder(
       withScaffold: true,
@@ -102,12 +114,13 @@ class OrderStatusScreen extends StatelessWidget {
           );
         }
 
-        final readyHint =
-            order.status == OrderStatus.ready && !order.receiptIssued
-            ? 'SMS sent · Issue receipt to proceed to Picked up'
+        final completion = order.completionLabel;
+        final readyHint = order.status == OrderStatus.ready &&
+                !order.receiptIssued
+            ? 'SMS sent · Choose pickup/delivery & issue receipt to proceed to $completion'
             : order.receiptIssued
-            ? 'Receipt issued · ready to mark as picked up'
-            : 'SMS is sent to the customer';
+                ? 'Receipt issued · ready to mark as ${completion.toLowerCase()}'
+                : 'SMS is sent to the customer';
 
         return PageScaffold(
           title: 'Order #${order.orderNo}',
@@ -118,55 +131,66 @@ class OrderStatusScreen extends StatelessWidget {
                 IconButton(
                   tooltip: 'Edit order',
                   constraints:
-                      const BoxConstraints(minWidth: 44, minHeight: 44),
+                      const BoxConstraints(minWidth: 40, minHeight: 40),
                   style: IconButton.styleFrom(
-                    backgroundColor: AppColors.surface,
-                    side: const BorderSide(color: AppColors.cardBorder),
+                    backgroundColor: c.surface,
+                    side: BorderSide(color: c.cardBorder),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(11),
                     ),
                   ),
-                  icon:
-                      const Icon(Icons.edit_outlined, color: AppColors.primary),
+                  icon: Icon(Icons.edit_outlined, size: 19, color: c.primary),
                   onPressed: () => _editOrder(context, order),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
               ],
               IconButton(
                 tooltip: 'Delete order',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 style: IconButton.styleFrom(
-                  backgroundColor: AppColors.surface,
-                  side: const BorderSide(color: AppColors.cardBorder),
+                  backgroundColor: c.surface,
+                  side: BorderSide(color: c.cardBorder),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                 ),
-                icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                icon: Icon(Icons.delete_outline, size: 19, color: c.error),
                 onPressed: () => _deleteOrder(context, order),
               ),
             ],
           ),
           bottom: _buildBottomAction(context, order),
           children: [
-            _DetailsCard(order: order),
-            const SizedBox(height: 20),
+            _DetailsCard(
+              order: order,
+              onCopyOrderNo: () => _copyOrderNo(context, order.orderNo),
+            ),
+            if (order.status == OrderStatus.ready && !order.receiptIssued) ...[
+              const SizedBox(height: 14),
+              _FulfillmentOptionCard(order: order),
+            ],
+            const SizedBox(height: 16),
             const SectionTitle('Status'),
             AppCard(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(15),
               child: StatusTimeline(
                 current: order.status,
                 currentHint: 'Current status',
+                labels: {
+                  OrderStatus.pickedUp: order.completionLabel,
+                },
                 hints: {OrderStatus.ready: readyHint},
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             if (order.status == OrderStatus.pickedUp)
-              const InfoBanner(
+              InfoBanner(
                 kind: BannerKind.success,
                 icon: Icons.check_circle_outline,
                 title: 'Completed',
-                text: 'This order has been picked up and recorded.',
+                text: order.deliveryOption.isDelivery
+                    ? 'This order has been delivered and recorded.'
+                    : 'This order has been picked up and recorded.',
               )
             else if (order.status == OrderStatus.ready &&
                 !order.receiptIssued) ...[
@@ -174,11 +198,12 @@ class OrderStatusScreen extends StatelessWidget {
                 kind: BannerKind.info,
                 icon: Icons.receipt_long_outlined,
                 title: 'Issue receipt required',
-                text: 'Issue the receipt (and confirm payment method if unpaid) before marking this order as Picked up.',
+                text:
+                    'Choose Pickup or Delivery, then issue the receipt (and confirm payment method if unpaid) before marking this order as $completion.',
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 onTap: () => Navigator.pushNamed(
                   context,
                   Routes.notifications,
@@ -192,15 +217,16 @@ class OrderStatusScreen extends StatelessWidget {
               ),
             ] else if (order.status == OrderStatus.ready &&
                 order.receiptIssued) ...[
-              const InfoBanner(
+              InfoBanner(
                 kind: BannerKind.success,
                 icon: Icons.receipt_long_outlined,
                 title: 'Receipt issued',
-                text: 'You can now proceed to mark this order as Picked up.',
+                text:
+                    'You can now proceed to mark this order as $completion.',
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 onTap: () => Navigator.pushNamed(
                   context,
                   Routes.notifications,
@@ -223,11 +249,11 @@ class OrderStatusScreen extends StatelessWidget {
                     style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   TextSpan(
-                    text: ' sends an SMS: your laundry is ready for pickup.',
+                    text: ' sends an SMS and unlocks Pickup or Delivery options.',
                   ),
                 ],
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             SecondaryButton(
               label: order.receiptIssued
                   ? 'View receipt'
@@ -247,7 +273,7 @@ class OrderStatusScreen extends StatelessWidget {
 }
 
 /// Moves an order to its next step. Ready sends the SIM SMS and
-/// opens the notification screen; Picked up requires receiptIssued first and confirmation.
+/// opens the notification screen; Picked up / Delivered requires receiptIssued first and confirmation.
 Future<void> advanceOrder(BuildContext context, Order order) async {
   final orders = context.read<OrdersProvider>();
   final sms = context.read<SmsProvider>();
@@ -257,16 +283,20 @@ Future<void> advanceOrder(BuildContext context, Order order) async {
   if (next == null) return;
 
   if (next == OrderStatus.pickedUp) {
+    final completion = order.completionLabel.toLowerCase();
     if (!order.receiptIssued) {
       showMessage(
         context,
-        'Issue the receipt first before marking as picked up.',
+        'Issue the receipt first before marking as $completion.',
         error: true,
       );
       navigator.pushNamed(Routes.receipt, arguments: order.orderNo);
       return;
     }
-    final confirmed = await showConfirmPickupDialog(context);
+    final confirmed = await showConfirmPickupDialog(
+      context,
+      isDelivery: order.deliveryOption.isDelivery,
+    );
     if (confirmed != true) return;
   }
 
@@ -292,11 +322,12 @@ Future<void> advanceOrder(BuildContext context, Order order) async {
       await orders.syncStamps(updated.mobile, newStamps);
       final pickupSms = await sms.sendPickedUpSms(updated);
       if (!context.mounted) return;
+      final doneText = updated.completionLabel.toLowerCase();
       showMessage(
         context,
         pickupSms.success
-            ? 'Order #${updated.orderNo} marked as picked up. SMS sent.'
-            : 'Order #${updated.orderNo} marked as picked up.',
+            ? 'Order #${updated.orderNo} marked as $doneText. SMS sent.'
+            : 'Order #${updated.orderNo} marked as $doneText.',
       );
       navigator.popUntil(
         (r) =>
@@ -311,15 +342,199 @@ Future<void> advanceOrder(BuildContext context, Order order) async {
   }
 }
 
-class _DetailsCard extends StatelessWidget {
-  const _DetailsCard({required this.order});
+class _FulfillmentOptionCard extends StatefulWidget {
+  const _FulfillmentOptionCard({required this.order});
 
   final Order order;
 
   @override
+  State<_FulfillmentOptionCard> createState() => _FulfillmentOptionCardState();
+}
+
+class _FulfillmentOptionCardState extends State<_FulfillmentOptionCard> {
+  late final TextEditingController _address =
+      TextEditingController(text: widget.order.deliveryAddress);
+  bool _saving = false;
+
+  @override
+  void didUpdateWidget(covariant _FulfillmentOptionCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.order.orderNo != widget.order.orderNo) {
+      _address.text = widget.order.deliveryAddress;
+    }
+  }
+
+  @override
+  void dispose() {
+    _address.dispose();
+    super.dispose();
+  }
+
+  Future<void> _select(DeliveryOption option) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await context.read<OrdersProvider>().setDeliveryOption(
+            widget.order,
+            option: option,
+            address: option.isDelivery ? _address.text.trim() : '',
+          );
+      if (mounted) {
+        final fee = deliveryFeeForWeight(widget.order.weightKg);
+        showMessage(
+          context,
+          option.isDelivery
+              ? 'Delivery selected (+${peso(fee)} for ${deliveryTierLabel(widget.order.weightKg)}).'
+              : 'Pickup selected (no delivery fee).',
+        );
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, friendlyError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _saveAddress() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await context.read<OrdersProvider>().setDeliveryOption(
+            widget.order,
+            option: DeliveryOption.delivery,
+            address: _address.text.trim(),
+          );
+      if (mounted) showMessage(context, 'Delivery address saved.');
+    } catch (e) {
+      if (mounted) showMessage(context, friendlyError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final order = widget.order;
+    final fee = deliveryFeeForWeight(order.weightKg);
+    final tier = deliveryTierLabel(order.weightKg);
+
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.local_shipping_outlined, size: 18, color: c.primary),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Pickup or Delivery',
+                  style: GoogleFonts.dmSans(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: c.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Delivery fees: 1–5 kg = ₱50 · 6–10 kg = ₱100 · 11+ kg = ₱150',
+            style: GoogleFonts.dmSans(fontSize: 11.5, color: c.muted),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SelectableChip(
+                  label: 'Pickup (Free)',
+                  selected: !order.deliveryOption.isDelivery,
+                  enabled: !_saving,
+                  radius: 12,
+                  height: 42,
+                  fontSize: 12.5,
+                  horizontalPadding: 8,
+                  singleLine: true,
+                  onTap: () => _select(DeliveryOption.pickup),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SelectableChip(
+                  label: 'Delivery (+${peso(fee)})',
+                  selected: order.deliveryOption.isDelivery,
+                  enabled: !_saving,
+                  radius: 12,
+                  height: 42,
+                  fontSize: 12.5,
+                  horizontalPadding: 8,
+                  singleLine: true,
+                  onTap: () => _select(DeliveryOption.delivery),
+                ),
+              ),
+            ],
+          ),
+          if (order.deliveryOption.isDelivery) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Weight: ${kgText(order.weightKg)} kg ($tier) → +${peso(fee)} delivery fee',
+              style: GoogleFonts.dmSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: c.navActive,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: AppTextField(
+                    controller: _address,
+                    label: 'Delivery address (optional)',
+                    hint: 'Street, barangay',
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _saveAddress(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  height: 44,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(64, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    onPressed: _saving ? null : _saveAddress,
+                    child: const Text('Save'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailsCard extends StatelessWidget {
+  const _DetailsCard({
+    required this.order,
+    required this.onCopyOrderNo,
+  });
+
+  final Order order;
+  final VoidCallback onCopyOrderNo;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(15, 12, 15, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -327,19 +542,65 @@ class _DetailsCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              StatusChip.status(order.status),
+              StatusChip.orderStatus(order),
               StatusChip.payment(order.paymentStatus),
+              if (order.deliveryOption.isDelivery)
+                const StatusChip.soft(label: 'Delivery'),
               if (order.receiptIssued)
-                const StatusChip(
-                  label: 'Receipt issued',
-                  background: AppColors.primarySoft,
-                  foreground: AppColors.navActive,
-                ),
+                const StatusChip.soft(label: 'Receipt issued'),
               if (order.rush) const StatusChip.rush(),
               if (order.isUnclaimed) const StatusChip.unclaimed(),
             ],
           ),
           const SizedBox(height: 6),
+          DetailRow(
+            label: 'Order #',
+            divider: true,
+            valueWidget: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  order.orderNo,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: c.text,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: 'Copy order number',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onCopyOrderNo,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: c.primarySoft,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.copy_rounded, size: 12.5, color: c.primary),
+                          const SizedBox(width: 3),
+                          Text(
+                            'Copy',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: c.navActive,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           DetailRow(
             label: 'Customer',
             value: order.customerName,
@@ -352,12 +613,26 @@ class _DetailsCard extends StatelessWidget {
             divider: true,
           ),
           DetailRow(
+            label: 'Fulfillment',
+            value: order.deliveryOption.isDelivery
+                ? 'Delivery (+${peso(order.effectiveDeliveryFee)})'
+                : 'Pickup (Free)',
+            divider: true,
+          ),
+          if (order.deliveryOption.isDelivery &&
+              order.deliveryAddress.trim().isNotEmpty)
+            DetailRow(
+              label: 'Address',
+              value: order.deliveryAddress.trim(),
+              divider: true,
+            ),
+          DetailRow(
             label: 'Payment',
             value: order.paymentStatus.label,
             divider: true,
           ),
           DetailRow(
-            label: 'Pickup',
+            label: 'Target date',
             value: longDate(order.pickupDate),
             divider: true,
           ),
@@ -446,9 +721,13 @@ class _OrderEditSheetState extends State<_OrderEditSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final kg = double.tryParse(_weight.text.trim()) ?? 0;
+    final deliveryAdd = widget.order.deliveryOption.isDelivery
+        ? deliveryFeeForWeight(kg)
+        : 0.0;
     final total =
-        kg * widget.order.pricePerKg + (_rush ? widget.order.rushFee : 0);
+        kg * widget.order.pricePerKg + (_rush ? widget.order.rushFee : 0) + deliveryAdd;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -467,7 +746,7 @@ class _OrderEditSheetState extends State<_OrderEditSheet> {
               Text(
                 'Edit Order #${widget.order.orderNo}',
                 style: GoogleFonts.dmSans(
-                    fontSize: 22, fontWeight: FontWeight.w800),
+                    fontSize: 18, fontWeight: FontWeight.w800, color: c.text),
               ),
               const SizedBox(height: 14),
               if (_error != null) ...[
@@ -504,8 +783,8 @@ class _OrderEditSheetState extends State<_OrderEditSheet> {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Row(
                   children: [
-                    const Icon(Icons.calendar_today_outlined,
-                        color: AppColors.primary, size: 20),
+                    Icon(Icons.calendar_today_outlined,
+                        color: c.primary, size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -514,22 +793,22 @@ class _OrderEditSheetState extends State<_OrderEditSheet> {
                           Text(
                             'Pickup date',
                             style: GoogleFonts.dmSans(
-                              fontSize: 12.5,
-                              color: AppColors.muted,
+                              fontSize: 12,
+                              color: c.muted,
                             ),
                           ),
                           Text(
                             longDate(_pickupDate),
                             style: GoogleFonts.dmSans(
-                              fontSize: 15,
+                              fontSize: 14,
                               fontWeight: FontWeight.w700,
+                              color: c.text,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.edit_calendar_outlined,
-                        color: AppColors.muted),
+                    Icon(Icons.edit_calendar_outlined, color: c.muted),
                   ],
                 ),
               ),
@@ -539,20 +818,21 @@ class _OrderEditSheetState extends State<_OrderEditSheet> {
                 title: Text(
                   'Rush service (+${peso(widget.order.rushFee)})',
                   style: GoogleFonts.dmSans(
-                    fontSize: 15,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
+                    color: c.text,
                   ),
                 ),
                 value: _rush,
                 onChanged: (v) => setState(() => _rush = v),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
                 'Updated total: ${peso(total)}',
                 style: GoogleFonts.dmSans(
-                  fontSize: 17,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.text,
+                  color: c.text,
                 ),
               ),
               const SizedBox(height: 16),

@@ -6,11 +6,11 @@ class Routes {
   static const customers = '/customers';
   static const customerDetail = '/customers/detail';
   static const reports = '/reports';
-  static const users = '/users';
   static const newOrder = '/orders/new';
   static const orderStatus = '/orders/status';
   static const receipt = '/orders/receipt';
   static const notifications = '/notifications';
+  static const notificationsCenter = '/notifications-center';
   static const bookings = '/bookings';
   static const feedback = '/feedback';
   static const settings = '/settings';

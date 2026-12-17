@@ -134,6 +134,17 @@ service cloud.firestore {
       allow delete: if isShopOwner(resource.data.get('shopId', ''));
     }
 
+    // ---- Global customer-safe order lookup `{orderNo}_{mobile}` (get only, no Shop Code needed) ----
+    match /globalOrderLookup/{lookupId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.resource.data.shopId is string
+                    && isShopStaffOrOwner(request.resource.data.shopId);
+      allow update: if isShopStaffOrOwner(resource.data.get('shopId', ''))
+                    && request.resource.data.shopId == resource.data.shopId;
+      allow delete: if isShopStaffOrOwner(resource.data.get('shopId', ''));
+    }
+
     // ---- Isolated per-owner shop workspaces: `shops/{shopId}/**` ----
     match /shops/{shopId} {
       allow get: if isShopStaffOrOwner(shopId)

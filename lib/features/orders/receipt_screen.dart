@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
@@ -17,6 +18,8 @@ import '../../core/widgets/status_chip.dart';
 import '../../models/enums.dart';
 import '../../models/order.dart';
 import '../notifications/sms_provider.dart';
+import '../settings/settings_provider.dart';
+import '../shop/shop_provider.dart';
 import 'order_status_screen.dart';
 import 'orders_provider.dart';
 import 'widgets/orders_stream_builder.dart';
@@ -30,7 +33,33 @@ class ReceiptScreen extends StatefulWidget {
 
 class _ReceiptScreenState extends State<ReceiptScreen> {
   PaymentStatus _selectedMethod = PaymentStatus.paidGcash;
+  DeliveryOption? _selectedDelivery;
   bool _busy = false;
+
+  Future<void> _copyOrderNo(String orderNo) async {
+    await Clipboard.setData(ClipboardData(text: orderNo));
+    if (mounted) {
+      showMessage(context, 'Order #$orderNo copied to clipboard.');
+    }
+  }
+
+  Future<void> _setDelivery(Order order, DeliveryOption option) async {
+    if (_busy || order.receiptIssued) return;
+    setState(() {
+      _selectedDelivery = option;
+      _busy = true;
+    });
+    try {
+      await context.read<OrdersProvider>().setDeliveryOption(
+            order,
+            option: option,
+          );
+    } catch (e) {
+      if (mounted) showMessage(context, friendlyError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _markPaid(Order order) async {
     if (_busy || order.paymentStatus.isPaid) return;
@@ -59,6 +88,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       final updated = await orders.issueReceipt(
         order,
         paymentMethod: order.paymentStatus.isPaid ? null : _selectedMethod,
+        deliveryOption: _selectedDelivery ?? order.deliveryOption,
       );
       var emailSent = false;
       if (updated.email.isNotEmpty) {
@@ -82,6 +112,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final orderNo = ModalRoute.of(context)!.settings.arguments as String;
     return OrdersStreamBuilder(
       withScaffold: true,
@@ -94,22 +125,73 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           );
         }
         final paid = order.paymentStatus.isPaid;
+        final delivery = _selectedDelivery ?? order.deliveryOption;
+        final deliveryFee = delivery.isDelivery
+            ? deliveryFeeForWeight(order.weightKg)
+            : 0.0;
+        final previewOrder = order.copyWith(
+          deliveryOption: delivery,
+          deliveryFee: deliveryFee,
+        );
+        final completion = previewOrder.completionLabel;
+
+        String shopName = '';
+        try {
+          shopName = context.watch<SettingsProvider>().settings.shopName.trim();
+        } on ProviderNotFoundException {
+          shopName = '';
+        }
+        try {
+          final scopeName = context.watch<ShopProvider>().activeShopName.trim();
+          if (shopName.isEmpty || shopName == 'My Laundry Shop') {
+            if (scopeName.isNotEmpty) shopName = scopeName;
+          }
+        } on ProviderNotFoundException {
+          // Optional in isolated widget tests.
+        }
 
         return PageScaffold(
           title: 'Receipt',
           children: [
             AppCard(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
               child: Column(
                 children: [
-                  const RinsrLogo.compact(),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Order #${order.orderNo} · ${longDate(order.createdAt)}',
-                    style: GoogleFonts.dmSans(
-                        fontSize: 14.5, color: AppColors.muted),
+                  if (shopName.isNotEmpty) ...[
+                    Text(
+                      shopName,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.dmSans(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: c.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                  ] else ...[
+                    const RinsrLogo.compact(),
+                    const SizedBox(height: 6),
+                  ],
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Order #${order.orderNo} · ${longDate(order.createdAt)}',
+                        style: GoogleFonts.dmSans(fontSize: 13, color: c.muted),
+                      ),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => _copyOrderNo(order.orderNo),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(Icons.copy_rounded,
+                              size: 15, color: c.primary),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   const _DashedLine(),
                   const SizedBox(height: 4),
                   DetailRow(
@@ -133,17 +215,26 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       value: peso(order.rush ? order.rushFee : 0),
                       divider: true),
                   DetailRow(
+                    label: delivery.isDelivery
+                        ? 'Delivery (${deliveryTierLabel(order.weightKg)})'
+                        : 'Fulfillment',
+                    value: delivery.isDelivery
+                        ? peso(deliveryFee)
+                        : 'Pickup (Free)',
+                    divider: true,
+                  ),
+                  DetailRow(
                     label: 'Total',
-                    value: peso(order.total),
+                    value: peso(previewOrder.total),
                     bigValue: true,
                     boldLabel: true,
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -166,26 +257,76 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       alignment: Alignment.centerRight,
                       child: StatusChip(
                         label: order.receiptIssued ? 'Issued' : 'Not issued',
-                        background: order.receiptIssued
-                            ? AppColors.readyBg
-                            : AppColors.dryingBg,
-                        foreground: order.receiptIssued
-                            ? AppColors.readyFg
-                            : AppColors.dryingFg,
+                        background:
+                            order.receiptIssued ? c.readyBg : c.dryingBg,
+                        foreground:
+                            order.receiptIssued ? c.readyFg : c.dryingFg,
                       ),
                     ),
                   ),
+                  if (!order.receiptIssued) ...[
+                    Divider(height: 20, color: c.cardBorder),
+                    Text(
+                      'Pickup or Delivery',
+                      style: GoogleFonts.dmSans(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.text,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '1–5 kg: ₱50 · 6–10 kg: ₱100 · 11+ kg: ₱150',
+                      style: GoogleFonts.dmSans(fontSize: 11.5, color: c.muted),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SelectableChip(
+                            label: 'Pickup (Free)',
+                            selected: !delivery.isDelivery,
+                            enabled: !_busy,
+                            radius: 12,
+                            height: 40,
+                            fontSize: 12.5,
+                            horizontalPadding: 8,
+                            singleLine: true,
+                            onTap: () =>
+                                _setDelivery(order, DeliveryOption.pickup),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SelectableChip(
+                            label:
+                                'Delivery (+${peso(deliveryFeeForWeight(order.weightKg))})',
+                            selected: delivery.isDelivery,
+                            enabled: !_busy,
+                            radius: 12,
+                            height: 40,
+                            fontSize: 12.5,
+                            horizontalPadding: 8,
+                            singleLine: true,
+                            onTap: () =>
+                                _setDelivery(order, DeliveryOption.delivery),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                  ],
                   if (!paid) ...[
-                    const Divider(height: 20, color: AppColors.cardBorder),
+                    Divider(height: 20, color: c.cardBorder),
                     Text(
                       'Choose payment method',
                       style: GoogleFonts.dmSans(
-                        fontSize: 13.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.text,
+                        color: c.text,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -204,15 +345,16 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             if (order.receiptIssued) ...[
-              const InfoBanner(
+              InfoBanner(
                 kind: BannerKind.success,
                 icon: Icons.check_circle_outline,
                 title: 'Receipt issued',
-                text: 'This receipt is recorded and ready for pickup completion.',
+                text:
+                    'This receipt is recorded and ready for ${completion.toLowerCase()} completion.',
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
             ],
             if (!order.receiptIssued) ...[
               PrimaryButton(
@@ -234,7 +376,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               ],
             ] else if (order.canMarkPickedUp) ...[
               PrimaryButton(
-                label: 'Mark as Picked up',
+                label: 'Mark as $completion',
                 icon: Icons.check_circle_outline,
                 onPressed: _busy ? null : () => advanceOrder(context, order),
               ),
@@ -245,7 +387,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                 onPressed: _busy ? null : () => _markPaid(order),
               ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             SecondaryButton(
               label: 'Send receipt by email',
               icon: Icons.mail_outline,
@@ -286,6 +428,7 @@ class _DashedLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final count = (constraints.maxWidth / 8).floor();
@@ -293,7 +436,7 @@ class _DashedLine extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: List.generate(
             count,
-            (_) => Container(width: 4, height: 1, color: AppColors.inputBorder),
+            (_) => Container(width: 4, height: 1, color: c.inputBorder),
           ),
         );
       },

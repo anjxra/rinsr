@@ -100,34 +100,34 @@ class _BookingScheduleScreenState extends State<BookingScheduleScreen> {
       title: 'Bookings',
       children: [
         AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Row(
             children: [
               IconButton(
                 tooltip: 'Previous day',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.chevron_left, size: 28),
+                constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
+                icon: const Icon(Icons.chevron_left, size: 24),
                 onPressed: () => _shift(-1),
               ),
               Expanded(
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                   onTap: _pickDate,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Text(
                       longDate(_date),
                       textAlign: TextAlign.center,
                       style: GoogleFonts.dmSans(
-                          fontSize: 20, fontWeight: FontWeight.w800),
+                          fontSize: 16.5, fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
               ),
               IconButton(
                 tooltip: 'Next day',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.chevron_right, size: 28),
+                constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
+                icon: const Icon(Icons.chevron_right, size: 24),
                 onPressed: () => _shift(1),
               ),
             ],
@@ -182,7 +182,7 @@ class _BookingScheduleScreenState extends State<BookingScheduleScreen> {
                 children: [
                   if (bookedDays.isNotEmpty) ...[
                     SizedBox(
-                      height: 44,
+                      height: 38,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: [
@@ -190,7 +190,9 @@ class _BookingScheduleScreenState extends State<BookingScheduleScreen> {
                             SelectableChip(
                               label: '${shortDate(day)} (${countsByDay[day]})',
                               selected: sameDay(day, _date),
-                              fontSize: 13,
+                              height: 36,
+                              fontSize: 12,
+                              horizontalPadding: 12,
                               onTap: () => setState(() => _date = day),
                             ),
                             const SizedBox(width: 8),
@@ -257,6 +259,7 @@ class _SlotSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final full = bookings.length >= limit;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -264,34 +267,42 @@ class _SlotSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(slot,
+              Expanded(
+                child: Text(
+                  slot,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.dmSans(
-                      fontSize: 18, fontWeight: FontWeight.w800)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: c.text,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: full ? AppColors.dryingBg : AppColors.readyBg,
-                  borderRadius: BorderRadius.circular(14),
+                  color: full ? c.dryingBg : c.readyBg,
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   full ? 'Full' : '${bookings.length} of $limit booked',
                   style: GoogleFonts.dmSans(
-                    fontSize: 13,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: full ? AppColors.dryingFg : AppColors.readyFg,
+                    color: full ? c.dryingFg : c.readyFg,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           if (bookings.isEmpty)
             Text('No bookings yet for this time slot.',
-                style: GoogleFonts.dmSans(
-                    fontSize: 15, color: AppColors.muted)),
+                style: GoogleFonts.dmSans(fontSize: 13, color: c.muted)),
           for (final b in bookings)
             _BookingTile(
               booking: b,
@@ -320,9 +331,7 @@ class _BookingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final detail = booking.type == BookingType.pickup
-        ? '${booking.type.shortLabel} · ${booking.address} · ${booking.mobile}'
-        : '${booking.type.shortLabel} · ${booking.mobile}';
+    final c = AppColors.of(context);
     final actionLabel = booking.type == BookingType.pickup
         ? 'Mark picked up'
         : 'Mark dropped off';
@@ -339,7 +348,7 @@ class _BookingTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: AppCard(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(13),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -350,29 +359,97 @@ class _BookingTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(booking.name,
-                          style: GoogleFonts.dmSans(
-                              fontSize: 17, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 2),
-                      Text(detail,
-                          style: GoogleFonts.dmSans(
-                              fontSize: 14, color: AppColors.muted)),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            booking.name,
+                            style: GoogleFonts.dmSans(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: c.text,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: c.primarySoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              booking.type.shortLabel,
+                              style: GoogleFonts.dmSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: c.navActive,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Icon(Icons.phone_outlined,
+                              size: 13.5, color: c.muted),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              booking.mobile,
+                              style: GoogleFonts.dmSans(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (booking.type == BookingType.pickup &&
+                          booking.address.trim().isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(Icons.location_on_outlined,
+                                  size: 13.5, color: c.muted),
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                booking.address,
+                                style: GoogleFonts.dmSans(
+                                  fontSize: 12.5,
+                                  color: c.muted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
+                const SizedBox(width: 4),
                 IconButton(
                   tooltip: 'Remove booking',
                   constraints:
-                      const BoxConstraints(minWidth: 44, minHeight: 44),
-                  icon: const Icon(Icons.delete_outline, color: AppColors.muted),
+                      const BoxConstraints(minWidth: 38, minHeight: 38),
+                  padding: EdgeInsets.zero,
+                  icon: Icon(Icons.delete_outline, size: 19, color: c.muted),
                   onPressed: onDelete,
                 ),
               ],
             ),
             const SizedBox(height: 10),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 6,
+              runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 StatusChip.booking(displayBooking),
@@ -380,75 +457,74 @@ class _BookingTile extends StatelessWidget {
                   StatusChip(
                     label: matchedOrder == null
                         ? 'Order #$effectiveOrderNo'
-                        : 'Order #$effectiveOrderNo · ${matchedOrder!.status.label}',
-                    background: orderDone
-                        ? AppColors.readyBg
-                        : AppColors.primarySoft,
-                    foreground:
-                        orderDone ? AppColors.readyFg : AppColors.navActive,
+                        : 'Order #$effectiveOrderNo · ${matchedOrder!.statusLabel}',
+                    background: orderDone ? c.readyBg : c.primarySoft,
+                    foreground: orderDone ? c.readyFg : c.navActive,
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (!booking.status.isCompleted && !hasOrder)
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                      textStyle: GoogleFonts.dmSans(
-                          fontSize: 14, fontWeight: FontWeight.w700),
-                    ),
-                    onPressed: onMarkFulfilled,
-                    icon: const Icon(Icons.check_circle_outline, size: 18),
-                    label: Text(actionLabel),
-                  ),
                 if (orderDone)
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      minimumSize: const Size(40, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(10)),
                       textStyle: GoogleFonts.dmSans(
-                          fontSize: 14, fontWeight: FontWeight.w700),
+                          fontSize: 12.5, fontWeight: FontWeight.w700),
                     ),
                     onPressed: null,
-                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                    icon: const Icon(Icons.check_circle_outline, size: 16),
                     label: Text('Done · Order #$effectiveOrderNo'),
                   )
                 else if (hasOrder)
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      minimumSize: const Size(40, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(10)),
                       textStyle: GoogleFonts.dmSans(
-                          fontSize: 14, fontWeight: FontWeight.w700),
+                          fontSize: 12.5, fontWeight: FontWeight.w700),
                     ),
                     onPressed: () => Navigator.pushNamed(
                       context,
                       Routes.orderStatus,
                       arguments: effectiveOrderNo,
                     ),
-                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                    icon: const Icon(Icons.receipt_long_outlined, size: 16),
                     label: Text('View order #$effectiveOrderNo'),
+                  )
+                else if (!booking.status.isCompleted)
+                  // Handover required first: customer's laundry must be dropped off
+                  // or picked up before Create order becomes available.
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(40, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                      textStyle: GoogleFonts.dmSans(
+                          fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                    onPressed: onMarkFulfilled,
+                    icon: const Icon(Icons.check_circle_outline, size: 16),
+                    label: Text(actionLabel),
                   )
                 else
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      minimumSize: const Size(40, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(10)),
                       textStyle: GoogleFonts.dmSans(
-                          fontSize: 14, fontWeight: FontWeight.w700),
+                          fontSize: 12.5, fontWeight: FontWeight.w700),
                     ),
                     onPressed: () => Navigator.pushNamed(
                       context,
@@ -458,9 +534,10 @@ class _BookingTile extends StatelessWidget {
                         'mobile': booking.mobile,
                         'bookingId': booking.docId ?? booking.id,
                         'bookingType': booking.type.shortLabel,
+                        'address': booking.address,
                       },
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    icon: const Icon(Icons.add_rounded, size: 16),
                     label: const Text('Create order'),
                   ),
               ],

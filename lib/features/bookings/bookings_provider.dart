@@ -36,6 +36,17 @@ class BookingsProvider extends ChangeNotifier {
         .toList();
   }
 
+  /// Upcoming bookings that do NOT have an order created yet.
+  List<Booking> pendingBookingsWithoutOrder(List<Order> orders) {
+    final matched = OrdersProvider.matchOrdersToBookings(_bookings, orders);
+    final today = dateOnly(DateTime.now());
+    return _bookings.where((b) {
+      if (dateOnly(b.date).isBefore(today)) return false;
+      final linkedOrder = matched[b.docId ?? b.id];
+      return !b.hasOrder && linkedOrder == null;
+    }).toList();
+  }
+
   List<Booking> pendingBookingsWithOrders(List<Order> orders) {
     final matched = OrdersProvider.matchOrdersToBookings(_bookings, orders);
     final today = dateOnly(DateTime.now());
@@ -51,15 +62,16 @@ class BookingsProvider extends ChangeNotifier {
 
   Booking? findPendingBookingForMobile(String mobile) {
     final clean = mobile.replaceAll(RegExp(r'\s'), '');
+    if (clean.isEmpty) return null;
     final today = dateOnly(DateTime.now());
-    for (final b in _bookings) {
-      if (b.hasOrder) continue;
-      if (dateOnly(b.date).isBefore(today)) continue;
-      if (b.mobile.replaceAll(RegExp(r'\s'), '') == clean) {
-        return b;
-      }
-    }
-    return null;
+    final candidates = _bookings
+        .where((b) =>
+            !b.hasOrder &&
+            !dateOnly(b.date).isBefore(today) &&
+            b.mobile.replaceAll(RegExp(r'\s'), '') == clean)
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return candidates.isEmpty ? null : candidates.first;
   }
 
   List<Booking> get scheduledTodayAndUpcoming {

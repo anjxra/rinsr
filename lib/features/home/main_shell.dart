@@ -7,7 +7,6 @@ import '../../core/constants/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/enums.dart';
-import '../auth/session_provider.dart';
 import '../bookings/bookings_provider.dart';
 import '../customers/customers_screen.dart';
 import '../dashboard/dashboard_screen.dart';
@@ -15,8 +14,7 @@ import '../notifications/sms_provider.dart';
 import '../orders/orders_screen.dart';
 import '../reports/reports_screen.dart';
 
-/// Holds the bottom NavigationBar: Home, Orders, Customers and
-/// Reports (Reports is owner only).
+/// Holds the bottom NavigationBar: Home, Orders, Customers, and Reports.
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.initialIndex = 0});
 
@@ -54,7 +52,6 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final isOwner = context.watch<SessionProvider>().isOwner;
     BookingsProvider? bookings;
     try {
       bookings = context.watch<BookingsProvider>();
@@ -80,7 +77,7 @@ class _MainShellState extends State<MainShell> {
           ..showSnackBar(
             SnackBar(
               behavior: SnackBarBehavior.floating,
-              backgroundColor: AppColors.navActive,
+              backgroundColor: AppColors.of(context).navActive,
               content: Text(
                 'New booking: ${arrived.name} · ${arrived.type.shortLabel} (${shortDate(arrived.date)}, ${arrived.slot})',
               ),
@@ -88,7 +85,7 @@ class _MainShellState extends State<MainShell> {
                 label: 'View',
                 textColor: Colors.white,
                 onPressed: () =>
-                    Navigator.pushNamed(context, Routes.bookings),
+                    Navigator.pushNamed(context, Routes.notificationsCenter),
               ),
             ),
           );
@@ -101,7 +98,7 @@ class _MainShellState extends State<MainShell> {
         filterRequestSeq: _filterSeq,
       ),
       const CustomersScreen(),
-      if (isOwner) const ReportsScreen(),
+      const ReportsScreen(),
     ];
     final index = _index.clamp(0, tabs.length - 1);
     return Scaffold(
@@ -109,34 +106,33 @@ class _MainShellState extends State<MainShell> {
         child: IndexedStack(index: index, children: tabs),
       ),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: AppColors.cardBorder)),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.of(context).cardBorder)),
         ),
         child: NavigationBar(
           selectedIndex: index,
           onDestinationSelected: (i) => setState(() => _index = i),
-          destinations: [
-            const NavigationDestination(
+          destinations: const [
+            NavigationDestination(
               icon: Icon(Icons.home_outlined),
               selectedIcon: Icon(Icons.home_rounded),
               label: 'Home',
             ),
-            const NavigationDestination(
+            NavigationDestination(
               icon: Icon(Icons.receipt_long_outlined),
               selectedIcon: Icon(Icons.receipt_long),
               label: 'Orders',
             ),
-            const NavigationDestination(
+            NavigationDestination(
               icon: Icon(Icons.people_outline),
               selectedIcon: Icon(Icons.people),
               label: 'Customers',
             ),
-            if (isOwner)
-              const NavigationDestination(
-                icon: Icon(Icons.bar_chart_outlined),
-                selectedIcon: Icon(Icons.bar_chart_rounded),
-                label: 'Reports',
-              ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart_rounded),
+              label: 'Reports',
+            ),
           ],
         ),
       ),

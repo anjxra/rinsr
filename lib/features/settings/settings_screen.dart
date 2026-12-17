@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/routes.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/theme_provider.dart';
 import '../../core/utils/error_text.dart';
 import '../../core/utils/snackbars.dart';
 import '../../core/utils/validators.dart';
@@ -84,7 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       shop = null;
     }
     final cleanShopName = _shopName.text.trim().isEmpty
-        ? 'Rinsr Laundry'
+        ? 'My Laundry Shop'
         : _shopName.text.trim();
     try {
       await provider.save(
@@ -110,6 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final decimal = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))];
     final digits = [FilteringTextInputFormatter.digitsOnly];
     ShopProvider? shop;
@@ -117,6 +118,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       shop = context.watch<ShopProvider>();
     } on ProviderNotFoundException {
       shop = null;
+    }
+    ThemeProvider? theme;
+    try {
+      theme = context.watch<ThemeProvider>();
+    } on ProviderNotFoundException {
+      theme = null;
     }
 
     return PageScaffold(
@@ -126,22 +133,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onPressed: _saving ? null : _save,
       ),
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.primarySoft,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            'Owner only',
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.navActive,
+        if (theme != null) ...[
+          _SettingsSectionCard(
+            icon: theme.isDark
+                ? Icons.dark_mode_outlined
+                : Icons.light_mode_outlined,
+            title: 'Appearance',
+            helper: 'Switch between Light Mode and Dark Mode anytime.',
+            child: SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                'Dark mode',
+                style: GoogleFonts.dmSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: c.text,
+                ),
+              ),
+              subtitle: Text(
+                theme.isDark ? 'Dark theme enabled' : 'Light theme enabled',
+                style: GoogleFonts.dmSans(fontSize: 12, color: c.muted),
+              ),
+              value: theme.isDark,
+              onChanged: theme.setDark,
             ),
           ),
-        ),
-        const SizedBox(height: 14),
+          const SizedBox(height: 14),
+        ],
         Form(
           key: _formKey,
           child: Column(
@@ -151,19 +169,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: Icons.storefront_outlined,
                 title: 'Shop workspace',
                 helper: shop != null && shop.hasShop
-                    ? 'Share your Shop Code with customers so they can check orders, book slots, and view reviews for your shop.'
-                    : 'Your shop name appears on receipts and customer screens.',
+                    ? 'Your shop name appears on receipts, SMS notifications, and emails. Your Shop Code is kept here for owner reference.'
+                    : 'Your shop name appears on receipts, SMS notifications, and emails.',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (shop != null && shop.hasShop) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                            horizontal: 12, vertical: 9),
                         decoration: BoxDecoration(
-                          color: AppColors.primarySoft,
+                          color: c.primarySoft,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.infoBorder),
+                          border: Border.all(color: c.infoBorder),
                         ),
                         child: Row(
                           children: [
@@ -174,27 +192,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   Text(
                                     'Shop Code',
                                     style: GoogleFonts.dmSans(
-                                      fontSize: 12,
+                                      fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.muted,
+                                      color: c.muted,
                                     ),
                                   ),
                                   Text(
                                     shop.activeShopCode,
                                     style: GoogleFonts.dmSans(
-                                      fontSize: 20,
+                                      fontSize: 17,
                                       fontWeight: FontWeight.w800,
-                                      letterSpacing: 1.4,
-                                      color: AppColors.navActive,
+                                      letterSpacing: 1.2,
+                                      color: c.navActive,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                             OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(44, 38),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                                textStyle: GoogleFonts.dmSans(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                               onPressed: () =>
                                   _copyShopCode(shop!.activeShopCode),
-                              icon: const Icon(Icons.copy_rounded, size: 17),
+                              icon: const Icon(Icons.copy_rounded, size: 15),
                               label: const Text('Copy'),
                             ),
                           ],
@@ -205,7 +232,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     AppTextField(
                       controller: _shopName,
                       label: 'Shop name',
-                      hint: 'e.g. Rinsr Laundry',
+                      hint: 'e.g. Fresh Spin Laundry',
                       textCapitalization: TextCapitalization.words,
                       validate: (v) =>
                           Validators.required(v, 'Please enter your shop name.'),
@@ -291,48 +318,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Validators.required(v, 'Please enter the shop location.'),
                 ),
               ),
-              const SizedBox(height: 14),
-              AppCard(
-                onTap: () => Navigator.pushNamed(context, Routes.users),
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySoft,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.manage_accounts_outlined,
-                          color: AppColors.primary),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'User management',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            'Add staff accounts, roles, and Google sign-in access',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 13,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right, color: AppColors.muted),
-                  ],
-                ),
-              ),
             ],
           ),
         ),
@@ -356,25 +341,28 @@ class _SettingsSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return AppCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 20, color: AppColors.primary),
+              Icon(icon, size: 18, color: c.primary),
               const SizedBox(width: 8),
               Text(title,
                   style: GoogleFonts.dmSans(
-                      fontSize: 16, fontWeight: FontWeight.w800)),
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      color: c.text)),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           child,
           const SizedBox(height: 8),
           Text(helper,
-              style: GoogleFonts.dmSans(fontSize: 13, color: AppColors.muted)),
+              style: GoogleFonts.dmSans(fontSize: 12, color: c.muted)),
         ],
       ),
     );

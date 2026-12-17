@@ -20,22 +20,24 @@ class ScreenHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(showBack ? 12 : 20, 12, 20, 8),
+      padding: EdgeInsets.fromLTRB(showBack ? 12 : 18, 10, 18, 6),
       child: Row(
         children: [
           if (showBack) ...[
             IconButton(
               tooltip: 'Back',
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
               style: IconButton.styleFrom(
-                backgroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.cardBorder),
+                backgroundColor: c.surface,
+                foregroundColor: c.text,
+                side: BorderSide(color: c.cardBorder),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(11),
                 ),
               ),
-              icon: const Icon(Icons.chevron_left, size: 26),
+              icon: const Icon(Icons.chevron_left, size: 22),
               onPressed: () => Navigator.maybePop(context),
             ),
             const SizedBox(width: 10),
@@ -47,13 +49,18 @@ class ScreenHeader extends StatelessWidget {
                 Text(
                   title,
                   style: GoogleFonts.dmSans(
-                      fontSize: 22, fontWeight: FontWeight.w800),
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: c.text,
+                  ),
                 ),
                 if (subtitle != null)
                   Text(
                     subtitle!,
                     style: GoogleFonts.dmSans(
-                        fontSize: 14, color: AppColors.muted),
+                      fontSize: 12.5,
+                      color: c.muted,
+                    ),
                   ),
               ],
             ),
@@ -97,7 +104,7 @@ class PageScaffold extends StatelessWidget {
             children: [
               ScreenHeader(title: title, showBack: showBack, trailing: trailing),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: children,
@@ -123,13 +130,14 @@ class BottomActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: const Border(top: BorderSide(color: AppColors.cardBorder)),
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.cardBorder)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.05),
+            color: c.primary.withValues(alpha: 0.05),
             blurRadius: 12,
             offset: const Offset(0, -3),
           ),
@@ -138,7 +146,7 @@ class BottomActionBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          padding: const EdgeInsets.fromLTRB(18, 11, 18, 11),
           child: child,
         ),
       ),

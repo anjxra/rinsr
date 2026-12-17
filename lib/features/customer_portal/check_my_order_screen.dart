@@ -20,10 +20,8 @@ import '../../models/enums.dart';
 import '../../models/order_lookup.dart';
 import '../orders/orders_provider.dart';
 import '../settings/settings_provider.dart';
-import '../shop/shop_code_banner.dart';
-import '../shop/shop_provider.dart';
 
-/// Screen 15: no login. The order number AND the mobile number are needed.
+/// Screen 15: no login. The unique order number AND the mobile number are needed.
 class CheckMyOrderScreen extends StatefulWidget {
   const CheckMyOrderScreen({super.key});
 
@@ -54,18 +52,29 @@ class _CheckMyOrderScreenState extends State<CheckMyOrderScreen> {
     super.dispose();
   }
 
+  Future<void> _pasteOrderNo() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (!mounted) return;
+    if (text.isEmpty) {
+      showMessage(context, 'Clipboard is empty.', error: true);
+      return;
+    }
+    setState(() {
+      _orderNo.text = text.replaceAll('#', '').trim().toUpperCase();
+    });
+    showMessage(context, 'Order number pasted.');
+  }
+
+  Future<void> _copyOrderNo(String orderNo) async {
+    await Clipboard.setData(ClipboardData(text: orderNo));
+    if (mounted) {
+      showMessage(context, 'Order #$orderNo copied to clipboard.');
+    }
+  }
+
   Future<void> _check() async {
     if (_checking || !_formKey.currentState!.validate()) return;
-    ShopProvider? shop;
-    try {
-      shop = context.read<ShopProvider>();
-    } on ProviderNotFoundException {
-      shop = null;
-    }
-    if (shop != null && !shop.hasShop) {
-      final connected = await showShopCodeDialog(context);
-      if (connected == null || !mounted) return;
-    }
     setState(() {
       _checking = true;
       _error = null;
@@ -101,24 +110,32 @@ class _CheckMyOrderScreenState extends State<CheckMyOrderScreen> {
       );
       return;
     }
+    if (!_found!.isCompleted) {
+      showMessage(
+        context,
+        'You can rate our service once your order is completed (picked up or delivered).',
+        error: true,
+      );
+      return;
+    }
     Navigator.pushNamed(context, Routes.rate, arguments: _found);
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final order = _found;
     final note = context.watch<SettingsProvider>().weatherNote;
+    final canRate = order == null || order.isCompleted;
 
     return PageScaffold(
       title: 'Check my order',
       children: [
-        const ShopConnectCard(compact: true),
-        const SizedBox(height: 12),
         Text(
-          'Enter your order number and the mobile number used at drop-off.',
-          style: GoogleFonts.dmSans(fontSize: 14, color: AppColors.muted),
+          'Enter your unique order number and the mobile number used at drop-off.',
+          style: GoogleFonts.dmSans(fontSize: 13, color: c.muted),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Form(
           key: _formKey,
           child: Row(
@@ -128,13 +145,22 @@ class _CheckMyOrderScreenState extends State<CheckMyOrderScreen> {
                 child: AppTextField(
                   controller: _orderNo,
                   label: 'Order number',
-                  hint: '#1001',
+                  hint: 'e.g. K7M4-1001',
+                  textCapitalization: TextCapitalization.characters,
                   textInputAction: TextInputAction.next,
+                  suffixIcon: IconButton(
+                    tooltip: 'Paste order number',
+                    constraints:
+                        const BoxConstraints(minWidth: 36, minHeight: 36),
+                    icon: Icon(Icons.content_paste_rounded,
+                        size: 18, color: c.primary),
+                    onPressed: _pasteOrderNo,
+                  ),
                   validate: (v) =>
                       Validators.required(v, 'Enter your order number.'),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: AppTextField(
                   controller: _mobile,
@@ -153,14 +179,14 @@ class _CheckMyOrderScreenState extends State<CheckMyOrderScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         PrimaryButton(
           label: _checking ? 'Checking…' : 'Check status',
           icon: Icons.search_rounded,
           onPressed: _checking ? null : _check,
         ),
         if (_error != null) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           InfoBanner(
             kind: BannerKind.error,
             icon: Icons.error_outline,
@@ -168,9 +194,9 @@ class _CheckMyOrderScreenState extends State<CheckMyOrderScreen> {
           ),
         ],
         if (order != null) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           AppCard(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(15),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -181,24 +207,72 @@ class _CheckMyOrderScreenState extends State<CheckMyOrderScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Order #${order.orderNo}',
+                          if (order.shopName.isNotEmpty) ...[
+                            Text(
+                              order.shopName,
                               style: GoogleFonts.dmSans(
-                                  fontSize: 14,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: c.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                          ],
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Order #${order.orderNo}',
+                                style: GoogleFonts.dmSans(
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.muted)),
-                          const SizedBox(height: 4),
+                                  color: c.muted,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () => _copyOrderNo(order.orderNo),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(3),
+                                  child: Icon(Icons.copy_rounded,
+                                      size: 14, color: c.primary),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
                           Text(
                             '${kgText(order.weightKg)} kg · ${order.service.label}',
                             style: GoogleFonts.dmSans(
-                                fontSize: 19, fontWeight: FontWeight.w800),
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                              color: c.text,
+                            ),
                           ),
+                          if (order.deliveryOption.isDelivery) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              'Delivery (+${peso(order.deliveryFee > 0 ? order.deliveryFee : deliveryFeeForWeight(order.weightKg))})',
+                              style: GoogleFonts.dmSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: c.navActive,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                    StatusChip.status(order.status),
+                    StatusChip.status(
+                      order.status,
+                      label: order.isCompleted
+                          ? order.completionLabel
+                          : order.status.label,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 InfoBanner(
                   kind: BannerKind.weather,
                   spans: [
@@ -210,33 +284,47 @@ class _CheckMyOrderScreenState extends State<CheckMyOrderScreen> {
                     if (note.isNotEmpty) TextSpan(text: ' $note'),
                   ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
                 StatusTimeline(
                   current: order.status,
-                  labels: const {OrderStatus.ready: 'Ready for pickup'},
+                  labels: {
+                    OrderStatus.ready: order.deliveryOption.isDelivery
+                        ? 'Ready for delivery'
+                        : 'Ready for pickup or delivery',
+                    OrderStatus.pickedUp: order.completionLabel,
+                  },
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           const InfoBanner(
             kind: BannerKind.info,
             icon: Icons.chat_bubble_outline,
-            text: 'We will text you when your laundry is ready for pickup.',
+            text:
+                'We will text you when your laundry is ready for pickup or delivery.',
           ),
         ],
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         PrimaryButton(
           label: 'Book a drop-off or pickup',
           icon: Icons.calendar_today_outlined,
           onPressed: () => Navigator.pushNamed(context, Routes.book),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         SecondaryButton(
           label: 'Rate our service',
           icon: Icons.star_outline_rounded,
-          onPressed: _rate,
+          onPressed: canRate ? _rate : null,
         ),
+        if (order != null && !order.isCompleted) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Rating unlocks once your order is completed (picked up or delivered).',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.dmSans(fontSize: 12, color: c.muted),
+          ),
+        ],
       ],
     );
   }

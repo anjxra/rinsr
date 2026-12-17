@@ -20,6 +20,9 @@ class Order {
     this.readyAt,
     this.receiptIssued = false,
     this.receiptIssuedAt,
+    this.deliveryOption = DeliveryOption.pickup,
+    this.deliveryFee = 0,
+    this.deliveryAddress = '',
   });
 
   final String orderNo;
@@ -39,11 +42,29 @@ class Order {
   final DateTime? readyAt;
   final bool receiptIssued;
   final DateTime? receiptIssuedAt;
+  final DeliveryOption deliveryOption;
+  final double deliveryFee;
+  final String deliveryAddress;
 
-  /// Total = weight x price per kilo (+ rush fee).
-  double get total => weightKg * pricePerKg + (rush ? rushFee : 0);
+  /// Effective delivery fee (₱50 for 1–5 kg, ₱100 for 6–10 kg, ₱150 for 11+ kg)
+  /// when Delivery is selected, or 0 for Pickup.
+  double get effectiveDeliveryFee => deliveryOption.isDelivery
+      ? (deliveryFee > 0 ? deliveryFee : deliveryFeeForWeight(weightKg))
+      : 0;
 
-  /// Customers can proceed to Picked up on Ready orders only after the receipt is issued.
+  /// Total = weight x price per kilo (+ rush fee + delivery fee if Delivery).
+  double get total =>
+      weightKg * pricePerKg + (rush ? rushFee : 0) + effectiveDeliveryFee;
+
+  /// Final step label adapts cleanly to Pickup vs Delivery.
+  String get completionLabel =>
+      deliveryOption.isDelivery ? 'Delivered' : 'Picked up';
+
+  /// Display label for the order's current status.
+  String get statusLabel =>
+      status == OrderStatus.pickedUp ? completionLabel : status.label;
+
+  /// Customers can proceed to Picked up / Delivered on Ready orders only after the receipt is issued.
   bool get canMarkPickedUp => status == OrderStatus.ready && receiptIssued;
 
   /// Ready for more than 3 days.
@@ -68,14 +89,21 @@ class Order {
     DateTime? readyAt,
     bool? receiptIssued,
     DateTime? receiptIssuedAt,
+    DeliveryOption? deliveryOption,
+    double? deliveryFee,
+    String? deliveryAddress,
   }) {
+    final nextWeight = weightKg ?? this.weightKg;
+    final nextOption = deliveryOption ?? this.deliveryOption;
+    final nextFee = deliveryFee ??
+        (nextOption.isDelivery ? deliveryFeeForWeight(nextWeight) : 0.0);
     return Order(
       orderNo: orderNo ?? this.orderNo,
       customerName: customerName ?? this.customerName,
       mobile: mobile ?? this.mobile,
       email: email ?? this.email,
       service: service ?? this.service,
-      weightKg: weightKg ?? this.weightKg,
+      weightKg: nextWeight,
       pricePerKg: pricePerKg,
       rush: rush ?? this.rush,
       rushFee: rushFee,
@@ -87,6 +115,9 @@ class Order {
       readyAt: readyAt ?? this.readyAt,
       receiptIssued: receiptIssued ?? this.receiptIssued,
       receiptIssuedAt: receiptIssuedAt ?? this.receiptIssuedAt,
+      deliveryOption: nextOption,
+      deliveryFee: nextFee,
+      deliveryAddress: deliveryAddress ?? this.deliveryAddress,
     );
   }
 }

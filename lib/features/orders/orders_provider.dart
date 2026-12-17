@@ -82,6 +82,7 @@ class OrdersProvider extends ChangeNotifier {
     required DateTime pickupDate,
     required DateTime estimatedReadyDate,
     required int customerStamps,
+    String deliveryAddress = '',
   }) {
     final template = Order(
       orderNo: '',
@@ -98,6 +99,7 @@ class OrdersProvider extends ChangeNotifier {
       createdAt: DateTime.now(),
       pickupDate: pickupDate,
       estimatedReadyDate: estimatedReadyDate,
+      deliveryAddress: deliveryAddress.trim(),
     );
     return _repo.create(template, customerStamps: customerStamps);
   }
@@ -122,15 +124,38 @@ class OrdersProvider extends ChangeNotifier {
     await _repo.update(order.copyWith(paymentStatus: resolved));
   }
 
+  Future<Order> setDeliveryOption(
+    Order order, {
+    required DeliveryOption option,
+    String? address,
+  }) async {
+    final updated = order.copyWith(
+      deliveryOption: option,
+      deliveryFee:
+          option.isDelivery ? deliveryFeeForWeight(order.weightKg) : 0.0,
+      deliveryAddress: address ?? order.deliveryAddress,
+    );
+    await _repo.update(updated);
+    return updated;
+  }
+
   Future<Order> issueReceipt(
     Order order, {
     PaymentStatus? paymentMethod,
+    DeliveryOption? deliveryOption,
+    String? deliveryAddress,
   }) async {
     final resolvedPayment = (paymentMethod != null && paymentMethod.isPaid)
         ? paymentMethod
         : order.paymentStatus;
+    final resolvedDelivery = deliveryOption ?? order.deliveryOption;
     final updated = order.copyWith(
       paymentStatus: resolvedPayment,
+      deliveryOption: resolvedDelivery,
+      deliveryFee: resolvedDelivery.isDelivery
+          ? deliveryFeeForWeight(order.weightKg)
+          : 0.0,
+      deliveryAddress: deliveryAddress ?? order.deliveryAddress,
       receiptIssued: true,
       receiptIssuedAt: order.receiptIssuedAt ?? DateTime.now(),
     );
@@ -152,15 +177,20 @@ class OrdersProvider extends ChangeNotifier {
   // ---- Pure helpers over a live snapshot list ----
 
   static Order? byNo(List<Order> list, String orderNo) {
+    final target = orderNo.trim().replaceAll('#', '').toUpperCase();
     for (final o in list) {
-      if (o.orderNo == orderNo) return o;
+      if (o.orderNo.trim().replaceAll('#', '').toUpperCase() == target) {
+        return o;
+      }
     }
     return null;
   }
 
   /// Links each booking (keyed by docId ?? id) to its explicit [Booking.orderNo]
-  /// or, for legacy / dashboard-created orders, the matching unused order for the
-  /// same customer mobile created on/after the booking date.
+  /// or, for unlinked bookings, ONLY to an unused order for the same customer
+  /// mobile created strictly AFTER the booking was created. Earlier orders
+  /// (including previously completed orders from the same customer on the same
+  /// day) are never attached to a newer booking.
   static Map<String, Order> matchOrdersToBookings(
     List<Booking> bookings,
     List<Order> orders,
@@ -191,10 +221,7 @@ class OrdersProvider extends ChangeNotifier {
         if (usedOrderNos.contains(o.orderNo)) continue;
         final orderMobile = o.mobile.replaceAll(RegExp(r'\s'), '');
         if (orderMobile != cleanMobile) continue;
-        final sameOrAfterBooking =
-            !dateOnly(o.createdAt).isBefore(dateOnly(b.createdAt)) ||
-                sameDay(o.pickupDate, b.date);
-        if (sameOrAfterBooking) {
+        if (o.createdAt.isAfter(b.createdAt)) {
           result[b.docId ?? b.id] = o;
           usedOrderNos.add(o.orderNo);
           break;

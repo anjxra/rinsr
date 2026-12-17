@@ -21,6 +21,7 @@ class BookingConfirmedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final booking = context.read<BookingsProvider>().lastBooking;
     SmsProvider? sms;
     try {
@@ -43,25 +44,27 @@ class BookingConfirmedScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     Container(
-                      width: 80,
-                      height: 80,
-                      decoration: const BoxDecoration(
-                        color: AppColors.readyBg,
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        color: c.readyBg,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.check_rounded,
-                          size: 44, color: AppColors.readyFg),
+                      child: Icon(Icons.check_rounded,
+                          size: 38, color: c.readyFg),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     Text('Booking confirmed',
                         style: GoogleFonts.dmSans(
-                            fontSize: 25, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 8),
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            color: c.text)),
+                    const SizedBox(height: 6),
                     Text(
                       'We send your booking confirmation SMS automatically inside the app.',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.dmSans(
-                          fontSize: 15.5, color: AppColors.muted, height: 1.4),
+                          fontSize: 13.5, color: c.muted, height: 1.4),
                     ),
                     const SizedBox(height: 22),
                     if (booking != null)
@@ -128,6 +131,7 @@ class _BookingSmsStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final sending = sms?.sendingBookingSms ?? false;
     final log = sms?.lastBookingLog;
 
@@ -135,7 +139,7 @@ class _BookingSmsStatus extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: AppColors.infoBg,
+          color: c.infoBg,
           borderRadius: BorderRadius.circular(24),
         ),
         child: Row(
@@ -150,9 +154,9 @@ class _BookingSmsStatus extends StatelessWidget {
             Text(
               'Sending SMS to ${booking?.mobile ?? ''}…',
               style: GoogleFonts.dmSans(
-                fontSize: 14,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: AppColors.navActive,
+                color: c.navActive,
               ),
             ),
           ],
@@ -184,23 +188,20 @@ class _BookingSmsStatus extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.readyBg,
+        color: c.readyBg,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.chat_bubble_outline,
-              size: 18, color: AppColors.readyFg),
+          Icon(Icons.chat_bubble_outline, size: 18, color: c.readyFg),
           const SizedBox(width: 8),
           Text(
             log?.success == true
                 ? 'SMS sent to ${booking?.mobile ?? log!.mobile}'
                 : 'SMS reminder scheduled',
             style: GoogleFonts.dmSans(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.readyFg),
+                fontSize: 13, fontWeight: FontWeight.w700, color: c.readyFg),
           ),
         ],
       ),

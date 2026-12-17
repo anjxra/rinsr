@@ -19,8 +19,11 @@ Future<Uint8List> buildReportPdf({
   required ReportPeriod period,
   required List<Order> orders,
   required String shopLocation,
+  String shopName = 'My Laundry Shop',
   DateTime? now,
 }) async {
+  final resolvedShop =
+      shopName.trim().isEmpty ? 'My Laundry Shop' : shopName.trim();
   final doc = pw.Document();
   final generatedAt = now ?? DateTime.now();
   final totalIncome = OrdersProvider.incomeForLastDays(orders, period.days);
@@ -39,8 +42,8 @@ Future<Uint8List> buildReportPdf({
       margin: const pw.EdgeInsets.all(32),
       build: (_) => [
         pw.Text(
-          'Rinsr - ${period.label} Report',
-          style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
+          '$resolvedShop - ${period.label} Report',
+          style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
         ),
         pw.SizedBox(height: 4),
         pw.Text(

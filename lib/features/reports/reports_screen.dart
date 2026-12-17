@@ -49,12 +49,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Future<void> _exportPdf(List<Order> allOrders) async {
     if (_exporting) return;
     setState(() => _exporting = true);
-    final location = context.read<SettingsProvider>().settings.shopLocation;
+    final settings = context.read<SettingsProvider>().settings;
+    final location = settings.shopLocation;
+    final shopName = settings.shopName;
     try {
       final bytes = await buildReportPdf(
         period: _period,
         orders: allOrders,
         shopLocation: location,
+        shopName: shopName,
       );
       await Printing.layoutPdf(
         name: 'rinsr_${_period.name}_report.pdf',
@@ -74,6 +77,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return OrdersStreamBuilder(
       builder: (context, allOrders) {
         final counts = {
@@ -87,36 +91,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           children: [
             Padding(
-              padding: const EdgeInsets.only(top: 14, bottom: 10),
-              child: Row(
-                children: [
-                  Text(
-                    'Reports',
-                    style: GoogleFonts.dmSans(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      'Owner only',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.navActive,
-                      ),
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.only(top: 12, bottom: 10),
+              child: Text(
+                'Reports',
+                style: GoogleFonts.dmSans(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
             _PeriodSwitch(
@@ -125,22 +106,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             const SizedBox(height: 12),
             AppCard(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(15),
               child: Row(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
-                      borderRadius: BorderRadius.circular(14),
+                      color: c.primarySoft,
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.account_balance_wallet_outlined,
-                      color: AppColors.primary,
+                      size: 20,
+                      color: c.primary,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,9 +130,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         Text(
                           _period.incomeLabel,
                           style: GoogleFonts.dmSans(
-                            fontSize: 14,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.muted,
+                            color: c.muted,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -162,8 +144,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                           ),
                           style: GoogleFonts.dmSans(
-                            fontSize: 30,
+                            fontSize: 24,
                             fontWeight: FontWeight.w800,
+                            color: c.text,
                           ),
                         ),
                       ],
@@ -174,18 +157,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             const SizedBox(height: 12),
             AppCard(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(15),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Orders per status',
                     style: GoogleFonts.dmSans(
-                      fontSize: 18,
+                      fontSize: 15,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   for (final s in _shown)
                     _StatusBar(
                       status: s,
@@ -197,18 +180,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             const SizedBox(height: 12),
             AppCard(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(15),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Daily income, last 7 days',
                     style: GoogleFonts.dmSans(
-                      fontSize: 18,
+                      fontSize: 15,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   IncomeChart(days: OrdersProvider.dailyIncome(allOrders, 7)),
                 ],
               ),
@@ -234,34 +217,33 @@ class _PeriodSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.primarySoft,
-        border: Border.all(color: AppColors.cardBorder),
-        borderRadius: BorderRadius.circular(16),
+        color: c.primarySoft,
+        border: Border.all(color: c.cardBorder),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
           for (final p in ReportPeriod.values)
             Expanded(
               child: Material(
-                color: p == value ? AppColors.surface : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
+                color: p == value ? c.surface : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                   onTap: () => onChanged(p),
                   child: Container(
-                    height: 44,
+                    height: 38,
                     alignment: Alignment.center,
                     child: Text(
                       p.label,
                       style: GoogleFonts.dmSans(
-                        fontSize: 15,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        color: p == value
-                            ? AppColors.navActive
-                            : AppColors.muted,
+                        color: p == value ? c.navActive : c.muted,
                       ),
                     ),
                   ),
@@ -287,43 +269,45 @@ class _StatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final color = switch (status) {
-      OrderStatus.received => AppColors.receivedFg,
-      OrderStatus.washing => AppColors.primary,
-      OrderStatus.drying => AppColors.dryingFg,
-      OrderStatus.ready => AppColors.readyFg,
-      OrderStatus.pickedUp => AppColors.primary,
+      OrderStatus.received => c.receivedFg,
+      OrderStatus.washing => c.primary,
+      OrderStatus.drying => c.dryingFg,
+      OrderStatus.ready => c.readyFg,
+      OrderStatus.pickedUp => c.primary,
     };
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
           SizedBox(
-            width: 78,
+            width: 72,
             child: Text(
               status.label,
-              style: GoogleFonts.dmSans(fontSize: 15, color: AppColors.muted),
+              style: GoogleFonts.dmSans(fontSize: 13, color: c.muted),
             ),
           ),
           Expanded(
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(7),
               child: LinearProgressIndicator(
                 value: fraction,
-                minHeight: 14,
-                backgroundColor: AppColors.primarySoft,
+                minHeight: 11,
+                backgroundColor: c.primarySoft,
                 color: color,
               ),
             ),
           ),
           SizedBox(
-            width: 36,
+            width: 32,
             child: Text(
               '$count',
               textAlign: TextAlign.end,
               style: GoogleFonts.dmSans(
-                fontSize: 16,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w800,
+                color: c.text,
               ),
             ),
           ),

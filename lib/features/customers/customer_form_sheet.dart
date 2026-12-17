@@ -32,7 +32,7 @@ Future<CustomerFormResult?> showCustomerFormSheet(
   return showModalBottomSheet<CustomerFormResult>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.background,
+    backgroundColor: AppColors.of(context).background,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -186,6 +186,7 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final archived = widget.existing?.archived ?? false;
 
     return Padding(
@@ -205,14 +206,13 @@ class _CustomerFormSheetState extends State<_CustomerFormSheet> {
               Text(
                 _isEdit ? 'Edit customer' : 'Add customer',
                 style: GoogleFonts.dmSans(
-                    fontSize: 22, fontWeight: FontWeight.w800),
+                    fontSize: 18, fontWeight: FontWeight.w800, color: c.text),
               ),
               if (_isEdit) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 Text(
                   'Changes sync to this customer’s orders, bookings, and reviews.',
-                  style: GoogleFonts.dmSans(
-                      fontSize: 13.5, color: AppColors.muted),
+                  style: GoogleFonts.dmSans(fontSize: 12.5, color: c.muted),
                 ),
               ],
               const SizedBox(height: 16),

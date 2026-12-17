@@ -43,7 +43,7 @@ class ShopProvider extends ChangeNotifier {
   Future<void> renameShop(String newName) async {
     final current = _scope.activeShop;
     if (current == null || !current.isValid) return;
-    final clean = newName.trim().isEmpty ? 'Rinsr Laundry' : newName.trim();
+    final clean = newName.trim().isEmpty ? 'My Laundry Shop' : newName.trim();
     await _repo.updateShopName(
       shopId: current.shopId,
       shopCode: current.shopCode,

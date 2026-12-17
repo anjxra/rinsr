@@ -11,6 +11,7 @@ import '../../core/widgets/order_card.dart';
 import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/rinsr_logo.dart';
 import '../../core/widgets/section_title.dart';
+import '../../core/widgets/theme_mode_button.dart';
 import '../../models/enums.dart';
 import '../auth/session_provider.dart';
 import '../bookings/bookings_provider.dart';
@@ -19,8 +20,7 @@ import '../notifications/sms_provider.dart';
 import '../orders/orders_provider.dart';
 import '../orders/widgets/orders_stream_builder.dart';
 import '../settings/settings_provider.dart';
-import '../shop/shop_code_banner.dart';
-import '../users/users_provider.dart';
+import '../shop/shop_provider.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key, this.onSelectStatus});
@@ -40,7 +40,7 @@ class DashboardScreen extends StatelessWidget {
               Expanded(
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(44, 48)),
+                      minimumSize: const Size(44, 46)),
                   onPressed: () => Navigator.pop(dialogContext, false),
                   child: const Text('Cancel'),
                 ),
@@ -49,7 +49,7 @@ class DashboardScreen extends StatelessWidget {
               Expanded(
                 child: FilledButton(
                   style:
-                      FilledButton.styleFrom(minimumSize: const Size(44, 48)),
+                      FilledButton.styleFrom(minimumSize: const Size(44, 46)),
                   onPressed: () => Navigator.pop(dialogContext, true),
                   child: const Text('Sign out'),
                 ),
@@ -71,24 +71,28 @@ class DashboardScreen extends StatelessWidget {
     } on ProviderNotFoundException {
       bookings = null;
     }
-    UsersProvider? users;
-    try {
-      users = context.read<UsersProvider>();
-    } on ProviderNotFoundException {
-      users = null;
-    }
     navigator.popUntil((r) => r.isFirst);
     orders.stopWatching();
     customers.stopWatching();
     bookings?.stopWatching();
-    users?.stopWatching();
     sms.stopWatching();
     await session.signOut();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isOwner = context.watch<SessionProvider>().isOwner;
+    final c = AppColors.of(context);
+    final settingsShopName =
+        context.watch<SettingsProvider>().settings.shopName.trim();
+    String shopName = settingsShopName;
+    try {
+      final scopeName = context.watch<ShopProvider>().activeShopName.trim();
+      if (shopName.isEmpty || shopName == 'My Laundry Shop') {
+        if (scopeName.isNotEmpty) shopName = scopeName;
+      }
+    } on ProviderNotFoundException {
+      // Optional in isolated widget tests.
+    }
     BookingsProvider? bookingsProvider;
     try {
       bookingsProvider = context.watch<BookingsProvider>();
@@ -99,11 +103,14 @@ class DashboardScreen extends StatelessWidget {
 
     return OrdersStreamBuilder(
       builder: (context, allOrders) {
-        final activeBookings =
-            bookingsProvider?.pendingBookingsWithOrders(allOrders) ?? const [];
-        final pendingCount = activeBookings
-            .where((b) => b.status == BookingStatus.scheduled && !b.hasOrder)
+        final pendingBookings =
+            bookingsProvider?.pendingBookingsWithoutOrder(allOrders) ??
+                const [];
+        final activeOrderCount = allOrders
+            .where((o) => o.status != OrderStatus.pickedUp)
             .length;
+        final notifCount = pendingBookings.length + activeOrderCount;
+
         if (allOrders.any((o) => o.isUnclaimed) ||
             (bookingsProvider != null &&
                 bookingsProvider.bookings.isNotEmpty)) {
@@ -132,64 +139,63 @@ class DashboardScreen extends StatelessWidget {
         return ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 const RinsrLogo.compact(),
-                const SizedBox(width: 10),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    isOwner ? 'Owner' : 'Staff',
-                    style: GoogleFonts.dmSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navActive,
-                    ),
-                  ),
-                ),
                 const Spacer(),
-                Text(
-                  longDate(now),
-                  style: GoogleFonts.dmSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.muted,
+                _NotificationsBellButton(
+                  count: notifCount,
+                  onTap: () => Navigator.pushNamed(
+                    context,
+                    Routes.notificationsCenter,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const ThemeModeButton(),
                 IconButton(
                   tooltip: 'Sign out',
                   constraints:
-                      const BoxConstraints(minWidth: 44, minHeight: 44),
-                  icon: const Icon(Icons.logout_rounded,
-                      size: 22, color: AppColors.muted),
+                      const BoxConstraints(minWidth: 40, minHeight: 40),
+                  icon: Icon(Icons.logout_rounded, size: 20, color: c.muted),
                   onPressed: () => _confirmSignOut(context),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            const ShopWorkspaceBanner(),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                if (shopName.isNotEmpty) ...[
+                  Icon(Icons.storefront_outlined, size: 14, color: c.primary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      shopName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.dmSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: c.navActive,
+                      ),
+                    ),
+                  ),
+                ] else
+                  const Spacer(),
+                Text(
+                  longDate(now),
+                  style: GoogleFonts.dmSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: c.muted,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
-            if (activeBookings.isNotEmpty) ...[
-              _BookingAlertCard(
-                count: activeBookings.length,
-                pendingCount: pendingCount,
-                nextBookingLabel:
-                    '${activeBookings.first.name} · ${activeBookings.first.type.shortLabel} (${shortDate(activeBookings.first.date)}, ${activeBookings.first.slot})',
-                onTap: () => Navigator.pushNamed(context, Routes.bookings),
-              ),
-              const SizedBox(height: 12),
-            ],
             const _WeatherCard(),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -199,7 +205,7 @@ class DashboardScreen extends StatelessWidget {
                     value: peso(OrdersProvider.incomeOn(allOrders, now)),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: _StatCard(
                     icon: Icons.local_laundry_service_outlined,
@@ -209,7 +215,7 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             const SectionTitle('Orders by status'),
             Row(
               children: [
@@ -232,27 +238,26 @@ class DashboardScreen extends StatelessWidget {
                 ],
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             PrimaryButton(
               label: 'New order',
               icon: Icons.add_rounded,
               onPressed: () => Navigator.pushNamed(context, Routes.newOrder),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             const SectionTitle('Recent orders'),
             if (recent.isEmpty)
               AppCard(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 18),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 child: Row(
                   children: [
-                    const Icon(Icons.inbox_outlined, color: AppColors.muted),
-                    const SizedBox(width: 12),
+                    Icon(Icons.inbox_outlined, size: 20, color: c.muted),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'No orders yet. Tap "+ New order" to start.',
-                        style: GoogleFonts.dmSans(
-                            fontSize: 14, color: AppColors.muted),
+                        style: GoogleFonts.dmSans(fontSize: 13, color: c.muted),
                       ),
                     ),
                   ],
@@ -261,66 +266,94 @@ class DashboardScreen extends StatelessWidget {
             else
               for (final order in recent)
                 OrderCard(order: order, showDue: false),
-            const SizedBox(height: 8),
-            if (isOwner) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: _LinkTile(
-                      icon: Icons.calendar_month_outlined,
-                      label: 'Bookings',
-                      badgeCount: activeBookings.length,
-                      onTap: () => Navigator.pushNamed(context, Routes.bookings),
-                    ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: _LinkTile(
+                    icon: Icons.calendar_month_outlined,
+                    label: 'Bookings',
+                    badgeCount: pendingBookings.length,
+                    onTap: () => Navigator.pushNamed(context, Routes.bookings),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _LinkTile(
-                      icon: Icons.manage_accounts_outlined,
-                      label: 'Users',
-                      onTap: () => Navigator.pushNamed(context, Routes.users),
-                    ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _LinkTile(
+                    icon: Icons.star_outline_rounded,
+                    label: 'Feedback',
+                    onTap: () => Navigator.pushNamed(context, Routes.feedback),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _LinkTile(
-                      icon: Icons.star_outline_rounded,
-                      label: 'Feedback',
-                      onTap: () =>
-                          Navigator.pushNamed(context, Routes.feedback),
-                    ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _LinkTile(
+                    icon: Icons.tune_rounded,
+                    label: 'Settings',
+                    onTap: () => Navigator.pushNamed(context, Routes.settings),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _LinkTile(
-                      icon: Icons.tune_rounded,
-                      label: 'Settings',
-                      onTap: () =>
-                          Navigator.pushNamed(context, Routes.settings),
-                    ),
-                  ),
-                ],
-              ),
-            ] else
-              Row(
-                children: [
-                  Expanded(
-                    child: _LinkTile(
-                      icon: Icons.calendar_month_outlined,
-                      label: 'Bookings',
-                      badgeCount: activeBookings.length,
-                      onTap: () => Navigator.pushNamed(context, Routes.bookings),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
+            ),
           ],
         );
       },
+    );
+  }
+}
+
+class _NotificationsBellButton extends StatelessWidget {
+  const _NotificationsBellButton({
+    required this.count,
+    required this.onTap,
+  });
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final badgeFg = Theme.of(context).brightness == Brightness.dark
+        ? c.onPrimary
+        : Colors.white;
+    return IconButton(
+      tooltip: 'Notifications',
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      onPressed: onTap,
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Icon(
+            count > 0
+                ? Icons.notifications_active_outlined
+                : Icons.notifications_outlined,
+            size: 21,
+            color: count > 0 ? c.primary : c.muted,
+          ),
+          if (count > 0)
+            Positioned(
+              right: -6,
+              top: -5,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: c.dryingFg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  style: GoogleFonts.dmSans(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: badgeFg,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -330,6 +363,7 @@ class _WeatherCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final weather = context.watch<SettingsProvider>().weather;
     final String title;
     final String text;
@@ -348,37 +382,37 @@ class _WeatherCard extends StatelessWidget {
       icon = Icons.wb_sunny_outlined;
     }
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: AppColors.weatherBg,
-        border: Border.all(color: AppColors.weatherBorder),
-        borderRadius: BorderRadius.circular(16),
+        color: c.weatherBg,
+        border: Border.all(color: c.weatherBorder),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFE599),
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: c.weatherIconBg,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: AppColors.weatherFg),
+            child: Icon(icon, size: 20, color: c.weatherFg),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
                     style: GoogleFonts.dmSans(
-                        fontSize: 17,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.weatherFg)),
+                        color: c.weatherFg)),
                 const SizedBox(height: 2),
                 Text(text,
                     style: GoogleFonts.dmSans(
-                        fontSize: 14, color: AppColors.weatherFg)),
+                        fontSize: 12.5, color: c.weatherFg)),
               ],
             ),
           ),
@@ -401,31 +435,35 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return AppCard(
+      padding: const EdgeInsets.all(13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 17, color: AppColors.primary),
-              const SizedBox(width: 6),
+              Icon(icon, size: 15, color: c.primary),
+              const SizedBox(width: 5),
               Expanded(
                 child: Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.dmSans(
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.muted)),
+                        color: c.muted)),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(value,
                 style: GoogleFonts.dmSans(
-                    fontSize: 26, fontWeight: FontWeight.w800)),
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: c.text)),
           ),
         ],
       ),
@@ -446,38 +484,43 @@ class _StatusCountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final (bg, fg) = switch (status) {
-      OrderStatus.received => (AppColors.receivedBg, AppColors.receivedFg),
-      OrderStatus.washing => (AppColors.washingBg, AppColors.washingFg),
-      OrderStatus.drying => (AppColors.dryingBg, AppColors.dryingFg),
-      OrderStatus.ready => (AppColors.readyBg, AppColors.readyFg),
-      OrderStatus.pickedUp => (AppColors.receivedBg, AppColors.receivedFg),
+      OrderStatus.received => (c.receivedBg, c.receivedFg),
+      OrderStatus.washing => (c.washingBg, c.washingFg),
+      OrderStatus.drying => (c.dryingBg, c.dryingFg),
+      OrderStatus.ready => (c.readyBg, c.readyFg),
+      OrderStatus.pickedUp => (c.receivedBg, c.receivedFg),
     };
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 8,
-            height: 8,
+            width: 7,
+            height: 7,
             decoration: BoxDecoration(
               color: fg,
               borderRadius: BorderRadius.circular(4),
               boxShadow: [BoxShadow(color: bg, spreadRadius: 2)],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(status.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.dmSans(
-                  fontSize: 12.5, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.text)),
+          const SizedBox(height: 5),
           Text('$count',
               style: GoogleFonts.dmSans(
-                  fontSize: 24, fontWeight: FontWeight.w800)),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: c.text)),
         ],
       ),
     );
@@ -499,15 +542,16 @@ class _LinkTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
       child: Column(
         children: [
           Stack(
             clipBehavior: Clip.none,
             children: [
-              Icon(icon, size: 22, color: AppColors.primary),
+              Icon(icon, size: 20, color: c.primary),
               if (badgeCount > 0)
                 Positioned(
                   right: -12,
@@ -516,99 +560,31 @@ class _LinkTile extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(
-                      color: AppColors.dryingFg,
+                      color: c.dryingFg,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
                       '$badgeCount',
                       style: GoogleFonts.dmSans(
-                        fontSize: 10.5,
+                        fontSize: 10,
                         fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? c.onPrimary
+                            : Colors.white,
                       ),
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.dmSans(
-                  fontSize: 14, fontWeight: FontWeight.w700)),
-        ],
-      ),
-    );
-  }
-}
-
-class _BookingAlertCard extends StatelessWidget {
-  const _BookingAlertCard({
-    required this.count,
-    required this.pendingCount,
-    required this.nextBookingLabel,
-    required this.onTap,
-  });
-
-  final int count;
-  final int pendingCount;
-  final String nextBookingLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final headline = pendingCount > 0
-        ? '$pendingCount upcoming booking${pendingCount == 1 ? '' : 's'} need attention'
-        : '$count active booking${count == 1 ? '' : 's'}';
-    return AppCard(
-      color: AppColors.primarySoft,
-      borderColor: AppColors.infoBorder,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: onTap,
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.notifications_active_outlined,
-                color: Colors.white, size: 21),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(headline,
-                    style: GoogleFonts.dmSans(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.text)),
-                const SizedBox(height: 2),
-                Text(nextBookingLabel,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13, color: AppColors.navActive)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.infoBorder),
-            ),
-            child: Text('View',
-                style: GoogleFonts.dmSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary)),
-          ),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.text)),
         ],
       ),
     );

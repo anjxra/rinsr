@@ -24,12 +24,13 @@ class DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      constraints: const BoxConstraints(minHeight: 38),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: divider
-          ? const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.cardBorder)),
+          ? BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.cardBorder)),
             )
           : null,
       child: Row(
@@ -38,9 +39,9 @@ class DetailRow extends StatelessWidget {
           Text(
             label,
             style: GoogleFonts.dmSans(
-              fontSize: 16,
-              fontWeight: boldLabel ? FontWeight.w800 : FontWeight.w400,
-              color: boldLabel ? AppColors.text : AppColors.muted,
+              fontSize: 13.5,
+              fontWeight: boldLabel ? FontWeight.w800 : FontWeight.w500,
+              color: boldLabel ? c.text : c.muted,
             ),
           ),
           const SizedBox(width: 12),
@@ -50,8 +51,9 @@ class DetailRow extends StatelessWidget {
                   value ?? '',
                   textAlign: TextAlign.end,
                   style: GoogleFonts.dmSans(
-                    fontSize: bigValue ? 28 : 16,
+                    fontSize: bigValue ? 21 : 13.5,
                     fontWeight: FontWeight.w800,
+                    color: c.text,
                   ),
                 ),
           ),

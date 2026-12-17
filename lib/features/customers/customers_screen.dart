@@ -66,22 +66,22 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 title: 'Customers',
                 showBack: false,
                 trailing: SizedBox(
-                  height: 44,
+                  height: 38,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      minimumSize: const Size(44, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      minimumSize: const Size(40, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(11)),
                     ),
                     onPressed: _openAddSheet,
-                    icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                    icon: const Icon(Icons.person_add_alt_1_outlined, size: 17),
                     label: const Text('Add customer'),
                   ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
                 child: TextField(
                   controller: _search,
                   onChanged: (v) => setState(() => _query = v),
@@ -226,6 +226,7 @@ class _CustomerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     final ratio = stampsNeeded <= 0
         ? 0.0
         : (customer.stamps / stampsNeeded).clamp(0.0, 1.0);
@@ -239,17 +240,17 @@ class _CustomerTile extends StatelessWidget {
         child: Row(
           children: [
             CircleAvatar(
-              radius: 22,
-              backgroundColor: AppColors.primarySoft,
+              radius: 19,
+              backgroundColor: c.primarySoft,
               child: Text(
                 initials(customer.name),
                 style: GoogleFonts.dmSans(
-                    fontSize: 15,
+                    fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.navActive),
+                    color: c.navActive),
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -261,27 +262,28 @@ class _CustomerTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.dmSans(
-                                fontSize: 16.5, fontWeight: FontWeight.w800)),
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: c.text)),
                       ),
                       if (customer.archived) ...[
                         const SizedBox(width: 6),
-                        const StatusChip(
+                        StatusChip(
                           label: 'Archived',
-                          background: AppColors.receivedBg,
-                          foreground: AppColors.receivedFg,
+                          background: c.receivedBg,
+                          foreground: c.receivedFg,
                         ),
                       ],
                     ],
                   ),
                   Text(customer.mobile,
-                      style: GoogleFonts.dmSans(
-                          fontSize: 13.5, color: AppColors.muted)),
+                      style: GoogleFonts.dmSans(fontSize: 12.5, color: c.muted)),
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             SizedBox(
-              width: 104,
+              width: 96,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -290,10 +292,9 @@ class _CustomerTile extends StatelessWidget {
                         ? 'Discount ready!'
                         : '${customer.stamps} of $stampsNeeded stamps',
                     style: GoogleFonts.dmSans(
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color:
-                          discountReady ? AppColors.readyFg : AppColors.muted,
+                      color: discountReady ? c.readyFg : c.muted,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -302,17 +303,15 @@ class _CustomerTile extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: ratio,
                       minHeight: 6,
-                      backgroundColor: AppColors.primarySoft,
-                      color: discountReady
-                          ? AppColors.readyFg
-                          : AppColors.primary,
+                      backgroundColor: c.primarySoft,
+                      color: discountReady ? c.readyFg : c.primary,
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
+            Icon(Icons.chevron_right, size: 20, color: c.muted),
           ],
         ),
       ),

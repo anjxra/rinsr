@@ -20,7 +20,7 @@ class PrimaryButton extends StatelessWidget {
         : Row(
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
-            children: [Icon(icon, size: 22), const SizedBox(width: 8), Text(label)],
+            children: [Icon(icon, size: 19), const SizedBox(width: 7), Text(label)],
           );
     return SizedBox(
       width: double.infinity,
@@ -49,7 +49,7 @@ class SecondaryButton extends StatelessWidget {
         : Row(
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
-            children: [Icon(icon, size: 22), const SizedBox(width: 8), Text(label)],
+            children: [Icon(icon, size: 19), const SizedBox(width: 7), Text(label)],
           );
     return SizedBox(
       width: double.infinity,
